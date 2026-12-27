@@ -12,6 +12,10 @@ curl -fsSL https://raw.githubusercontent.com/SiChro/coord-dash/main/install.sh |
 This installs it and leads you through the setup: password, Claude, ChatGPT, models on this computer. It asks
 before it installs anything. [Installation and help](docs/install.md)
 
+![Demo: a chat with Claude Code, its question answered on a phone, a private letter from a local model, and a development with plan, tests and review](docs/demo.webp)
+
+*Recorded with simulated agents and made-up data; waiting times are shortened.*
+
 ![Chat in a desktop browser: Claude Code asks for permission, with a button for each answer](docs/screenshot-chat.png)
 
 <img src="docs/screenshot-phone.png" alt="The same chat on a phone" width="260">
