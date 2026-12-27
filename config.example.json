@@ -5,6 +5,17 @@
   "pollMs": 500,
   "allowedTailscaleLogins": [],
   "tmuxSocket": null,
+  "timeZone": "Europe/Berlin",
+  "log": { "enabled": true, "intervalSec": 60, "keepDays": 365, "maxMB": 2048, "sessions": [] },
+  "status": { "intervalSec": 5 },
+  "replies": { "enabled": true, "keepDays": 0 },
+  "health": { "units": ["backup.service"], "disks": [], "backupMaxHours": 26 },
+  "photos": { "keepDays": 30 },
+  "history": { "enabled": true, "keepDays": 365, "maxMB": 1024, "snapshotMinutes": 10 },
+  "ask": { "ollama": "http://127.0.0.1:11434", "llamaCpp": "" },
+  "files": { "hardDeny": { "paths": [], "names": [] } },
+  "environments": { "base": "~/projects" },
+  "orchestrator": { "enabled": false, "projects": {} },
   "passwordHash": "written by: node setup.js",
   "cookieSecret": "written by: node setup.js"
 }

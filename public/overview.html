@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>coord-dash · overview</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body class="overview">
+<header>
+  <strong>coord-dash</strong>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs">Logs</a><a href="/settings">Settings</a></nav>
+  <span class="spacer"></span>
+  <a id="needs" class="btn needs" href="/overview#inbox" hidden>Needs you <b>0</b></a>
+</header>
+<main id="ov">
+  <section id="inbox" aria-labelledby="inbox-h">
+    <h2 id="inbox-h">Needs you</h2>
+    <p id="inbox-note" class="muted" role="status" hidden></p>
+    <div id="inbox-list"></div>
+  </section>
+  <p class="row sumlink"><a class="btn" href="/summary">What happened overnight →</a> <a class="btn" href="/ask">Ask a question →</a></p>
+  <section aria-labelledby="cards-h">
+    <h2 id="cards-h">Sessions</h2>
+    <div id="cards"></div>
+  </section>
+  <section id="allowance" aria-labelledby="allowance-h">
+    <h2 id="allowance-h">Claude allowance</h2>
+    <div id="allowance-body"></div>
+  </section>
+  <section id="server" aria-labelledby="server-h">
+    <h2 id="server-h">Server</h2>
+    <div id="server-body"></div>
+  </section>
+  <p id="ovinfo" class="muted"></p>
+</main>
+<dialog id="wrong" aria-labelledby="wrong-h">
+  <form method="dialog">
+    <h2 id="wrong-h">Wrong status?</h2>
+    <p id="wrong-what" class="help"></p>
+    <fieldset id="wrong-opts"><legend>What is it really doing?</legend></fieldset>
+    <label>Anything else worth knowing (optional)<textarea id="wrong-note" rows="2" maxlength="2000"></textarea></label>
+    <p class="help">Saves what coord-dash saw (the agent's screen and the last lines of its reply) on the server, for correcting the detection. Nothing is sent anywhere. Find it under Settings → Status reports.</p>
+    <p id="wrong-err" class="err" role="alert"></p>
+    <div class="row"><button type="submit" id="wrong-save" class="primary">Save report</button><button type="button" id="wrong-cancel">Cancel</button></div>
+  </form>
+</dialog>
+<script src="/nav.js"></script>
+<script src="/overview.js"></script>
+</body>
+</html>

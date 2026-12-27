@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>coord-dash · chat</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body class="chat">
+<div id="ch">
+  <aside id="ch-side" aria-label="Conversations">
+    <a id="ch-new" href="/chat" class="ch-item new"><span aria-hidden="true">＋</span> New chat</a>
+    <a id="ch-ws" href="/workspace" class="ch-item new"><svg class="pi" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2.500 2.500h4.500v4.500h-4.500zM9 2.500h4.500v4.500h-4.500zM2.500 9h4.500v4.500h-4.500zM9 9h4.500v4.500h-4.500z"/></svg> Workspace</a>
+    <a id="ch-setup" href="/chat?setup" class="ch-item new"><svg class="pi" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.500l1.700 4.800 4.800 1.700-4.800 1.700L8 14.500l-1.700-4.800L1.500 8l4.800-1.700z"/></svg> Setup assistant</a>
+    <nav id="ch-own" aria-label="Your models" hidden></nav>
+    <input id="ch-find" type="search" placeholder="Search" aria-label="Search conversations">
+    <nav id="ch-list" aria-label="Conversations"></nav>
+    <header>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs">Logs</a><a href="/settings">Settings</a></nav>
+    </header>
+  </aside>
+  <div id="ch-shade" hidden></div>
+  <main id="ch-main">
+    <div id="ch-top">
+      <button type="button" id="ch-menu" aria-label="Conversations" aria-expanded="false">☰</button>
+      <span id="ch-dot" class="dot" hidden></span>
+      <div id="ch-head"><h1 id="ch-title"></h1><small id="ch-sub" hidden></small></div>
+      <span id="ch-chip" class="chip" hidden></span>
+      <span class="spacer"></span>
+      <a id="needs" class="btn needs" href="/overview#inbox" hidden aria-label="Needs you"><span class="wide">Needs you </span><b>0</b></a>
+      <span id="ch-acts"></span>
+    </div>
+    <section id="ch-work" hidden></section>
+    <div id="ch-scroll" tabindex="-1">
+      <div id="ch-msgs" aria-live="off"></div>
+      <div id="ch-extra"></div>
+    </div>
+    <button type="button" id="ch-down" hidden aria-label="To the newest message">↓</button>
+    <form id="ch-form">
+      <p id="ch-note" role="status" hidden></p>
+      <div id="ch-box">
+        <div id="ch-plusmenu" role="dialog" aria-label="Add to the message" hidden></div>
+        <textarea id="ch-text" rows="1" maxlength="20000" aria-label="Message"></textarea>
+        <div id="ch-tools">
+          <button type="button" id="ch-plus" aria-label="Add files, commands and more" aria-expanded="false">+</button>
+          <span id="ch-pick"></span>
+          <span class="spacer"></span>
+          <button type="button" id="ch-later" hidden title="Wait until this agent has finished, then send">Send when idle</button>
+          <button type="submit" id="ch-send" aria-label="Send">↑</button>
+        </div>
+      </div>
+    </form>
+    <div id="ch-under"></div>
+  </main>
+  <aside id="ch-panel" aria-label="Tasks" hidden></aside>
+</div>
+<input id="ch-file" type="file" multiple hidden>
+<dialog id="ch-dlg" aria-labelledby="ch-dlg-h">
+  <form method="dialog">
+    <h2 id="ch-dlg-h"></h2>
+    <p id="ch-dlg-text" class="help"></p>
+    <input id="ch-dlg-in" type="text" maxlength="120" aria-labelledby="ch-dlg-h" hidden>
+    <select id="ch-dlg-kind" aria-label="Kind" hidden></select>
+    <div id="ch-dlg-lists" hidden></div>
+    <div id="ch-dlg-ticks" class="ticks" role="group" aria-label="Instructions for this environment" hidden></div>
+    <div class="row"><button type="submit" id="ch-dlg-ok" class="primary" value="ok"></button><button type="submit" value="">Back</button></div>
+  </form>
+</dialog>
+<script src="/nav.js"></script>
+<script src="/md.js"></script>
+<script src="/plus.js"></script>
+<script src="/organise.js"></script>
+<script src="/controls.js"></script>
+<script src="/team.js"></script>
+<script src="/picker.js"></script>
+<script src="/workspace.js"></script>
+<script src="/helper.js"></script>
+<script src="/chat.js"></script>
+</body>
+</html>

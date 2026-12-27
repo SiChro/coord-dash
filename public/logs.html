@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>coord-dash · logs</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body class="logs">
+<header>
+  <strong>coord-dash</strong>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs">Logs</a><a href="/settings">Settings</a></nav>
+  <span class="spacer"></span>
+  <a id="needs" class="btn needs" href="/overview#inbox" hidden>Needs you <b>0</b></a>
+</header>
+<form id="find" role="search">
+  <div class="seg" role="radiogroup" aria-label="What to show">
+    <label><input type="radio" name="kind" value="replies"> Replies</label>
+    <label><input type="radio" name="kind" value="logs" checked> Screen log</label>
+  </div>
+  <select id="session" aria-label="Session"></select>
+  <input id="q" type="search" placeholder="Search the logs…" minlength="2" maxlength="200" aria-label="Search text">
+  <label class="chk"><input type="checkbox" id="all"> all sessions</label>
+  <button type="submit" class="primary">Search</button>
+</form>
+<main id="logmain">
+  <nav id="days" aria-label="Days"></nav>
+  <select id="dayselect" aria-label="Day"></select>
+  <section id="view" aria-live="polite">
+    <div class="viewbar"><strong id="viewtitle"></strong><span class="spacer"></span><button type="button" id="reload">Reload</button></div>
+    <div id="text" tabindex="0"></div>
+  </section>
+</main>
+<p id="info" class="muted"></p>
+<script src="/nav.js"></script>
+<script src="/logs.js"></script>
+</body>
+</html>

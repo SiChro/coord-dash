@@ -1,0 +1,19 @@
+ ▐▛███▜▌   Claude Code v2.1.332
+▝▜█████▛▘  New sessions: Opus 5.5 · medium effort · ~/my-app
+  ▘▘ ▝▝    2 awaiting input · 2 completed
+
+  Your session moved to the background · enter opens it · esc returns
+  to it · ctrl+c twice exits and it keeps running
+
+  Needs input
+  ✻ Plan the export page      Should the export include drafts?      7d
+  ✻ rename-the-modules        start with the importer, or the…      26d
+
+  Completed
+❯ ✻ fix the date parser       All 48 tests pass now.                 9s
+  · update the readme         stopped from session                   1m
+
+────────────────────────────────────────────────────────────────────────
+❯ describe a task for a new session
+────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode · enter to return · space to reply · ? for shortcuts

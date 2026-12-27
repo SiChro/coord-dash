@@ -6,14 +6,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>coord-dash</title>
 <link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
 <link rel="stylesheet" href="/vendor/xterm.css">
 <link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
 </head>
-<body>
+<body class="livepage">
 <header>
   <strong>coord-dash</strong>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs" title="Saved output and replies of every session, searchable">Logs</a><a href="/settings">Settings</a></nav>
   <span class="spacer"></span>
+  <a id="needs" class="btn needs" href="/overview#inbox" hidden>Needs you <b>0</b></a>
   <select id="add" aria-label="Add a tmux session"><option value="">+ add session…</option></select>
+  <button id="ro" type="button" aria-pressed="false" title="Read-only mode: when on, nothing can be typed into the agents"><span>🔓</span><span class="rolabel"> Input on</span></button>
   <button id="logout" type="button">Log out</button>
 </header>
 <!-- Phone only: one panel at a time; the tab shown is the one the key bar targets. -->
@@ -26,18 +33,25 @@
       <span class="dot"></span><span class="name"></span><span class="state"></span>
       <span class="spacer"></span>
       <button type="button" class="hist" title="Scrollback history">History</button>
+      <a class="btn log" target="_blank" rel="noopener" title="Saved log of this session, searchable">Log</a>
+      <button type="button" class="fit" title="Resize the agent's window to fit this panel">Fit</button>
       <button type="button" class="max" title="Maximize this panel" aria-pressed="false" aria-label="Maximize">⤢</button>
       <button type="button" class="close" title="Hide this panel">✕</button>
     </div>
+    <div class="pins" hidden></div>
     <div class="screen"><div class="term"></div><button type="button" class="live" hidden>↓ Live</button></div>
     <form class="input">
       <textarea rows="2" placeholder="Message… (Enter sends, Shift+Enter = new line)"></textarea>
       <div class="row">
         <label class="chk"><input type="checkbox" class="enter" checked> + Enter</label>
+        <button type="button" class="photo" title="Add a photo or screenshot to this message" aria-label="Add a photo">📷</button>
+        <input type="file" class="photo-file" accept="image/*" multiple hidden>
         <span class="spacer"></span>
+        <button type="button" class="later" title="Send this message when the agent has finished and is idle">Send when idle</button>
         <button type="submit" class="primary">Send</button>
       </div>
     </form>
+    <details class="queued" hidden><summary></summary><ul></ul></details>
   </section>
 </template>
 
@@ -71,6 +85,7 @@
       <button type="button" data-key="C-x C-s" data-label="Send queued now"><span>Send queued now</span><kbd>Ctrl+X Ctrl+S</kbd></button>
       <button type="button" data-key="Escape Escape" data-label="Rewind" data-confirm="1" class="warn"><span>Rewind</span><kbd>Esc Esc</kbd></button>
       <button type="button" data-key="C-x C-k C-x C-k" data-label="Stop subagents" data-confirm="1" class="warn"><span>Stop subagents</span><kbd>Ctrl+X Ctrl+K ×2</kbd></button>
+      <button type="button" data-key="C-c C-c" data-label="Quit Claude" data-confirm="Quit Claude Code in &quot;{name}&quot;? Whatever it is doing stops. The tmux session stays open with a command prompt, and the conversation is kept (start claude again, then /resume)." class="warn"><span>Quit Claude</span><kbd>Ctrl+C ×2</kbd></button>
     </div></section>
     <section><h3>View</h3><div class="items">
       <button type="button" data-key="C-o" data-label="Transcript"><span>Transcript</span><kbd>Ctrl+O</kbd></button>
@@ -89,13 +104,14 @@
 </div>
 
 <div id="history" class="overlay" hidden>
-  <div class="bar"><strong class="title"></strong><span class="spacer"></span><button type="button" class="close">Close</button></div>
+  <div class="bar"><strong class="title"></strong><span class="spacer"></span><a class="btn fulllog" target="_blank" rel="noopener">Full log</a><button type="button" class="close">Close</button></div>
   <div class="hterm"></div>
 </div>
 
 <script src="/vendor/xterm.js"></script>
 <script src="/vendor/addon-unicode11.js"></script>
 <script src="/lib.js"></script>
+<script src="/nav.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

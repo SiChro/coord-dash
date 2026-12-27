@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>coord-dash · orchestrator</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body class="orch">
+<header>
+  <strong>coord-dash</strong>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/orchestrator">Orchestrator</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs">Logs</a><a href="/settings">Settings</a></nav>
+  <span class="spacer"></span>
+  <a id="needs" class="btn needs" href="/overview#inbox" hidden>Needs you <b>0</b></a>
+</header>
+<main id="or">
+  <p id="or-off" class="group" hidden></p>
+  <div id="or-stopbar" hidden>
+    <span id="or-state" class="muted" role="status"></span>
+    <span class="spacer"></span>
+    <button type="button" id="or-stop" class="warn">Emergency stop</button>
+  </div>
+  <div id="or-list" hidden>
+    <section class="group" aria-labelledby="or-new-h">
+      <h2 id="or-new-h">New run</h2>
+      <p class="help">One AI makes the change in a disposable copy of the project, the project's tests run, the other AI reviews the result, and you decide. Your project itself is never changed.</p>
+      <form id="or-form">
+        <label class="field">Project <select id="or-project" required></select></label>
+        <div id="or-pre" aria-live="polite"></div>
+        <label class="field">What should be done?<textarea id="or-goal" rows="3" maxlength="5000" required></textarea></label>
+        <label class="field">Done means (acceptance criteria)<textarea id="or-criteria" rows="4" maxlength="5000" required placeholder="- one point per line"></textarea></label>
+        <fieldset id="or-roles"><legend>Who does what?</legend>
+          <label class="opt"><input type="radio" name="roles" value="claude" checked> Claude Code makes the change, Codex reviews</label>
+          <label class="opt"><input type="radio" name="roles" value="codex"> Codex makes the change, Claude Code reviews</label>
+        </fieldset>
+        <label class="field">Automatic repairs, if the tests or the reviewer find something <select id="or-repairs"></select></label>
+        <p id="or-limits" class="help"></p>
+        <p id="or-err" class="err" role="alert"></p>
+        <div class="row"><button type="submit" id="or-start" class="primary" disabled>Start</button><button type="button" id="or-again">Check project again</button></div>
+      </form>
+    </section>
+    <section aria-labelledby="or-runs-h"><h2 id="or-runs-h">Runs</h2><div id="or-runs"></div></section>
+  </div>
+  <div id="or-run" hidden></div>
+</main>
+<dialog id="or-dlg" aria-labelledby="or-dlg-h">
+  <form method="dialog">
+    <h2 id="or-dlg-h"></h2>
+    <p id="or-dlg-text" class="help"></p>
+    <label id="or-dlg-l"><span></span><textarea id="or-note" rows="5" maxlength="5000"></textarea></label>
+    <p id="or-dlg-err" class="err" role="alert"></p>
+    <div class="row"><button type="submit" id="or-dlg-ok" class="primary"></button><button type="button" id="or-dlg-no">Back</button></div>
+  </form>
+</dialog>
+<script src="/nav.js"></script>
+<script src="/orchestrator.js"></script>
+</body>
+</html>

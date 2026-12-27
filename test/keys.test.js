@@ -16,12 +16,13 @@ const EXPECTED = {
   'C-x C-s': ['C-x', 'C-s'],
   'Escape Escape': ['Escape', 'Escape'],
   'C-x C-k C-x C-k': ['C-x', 'C-k', 'C-x', 'C-k'],
+  'C-c C-c': ['C-c', 'C-c'], // Quit Claude: both presses in one send-keys, so they arrive together
   // View
   'C-o': ['C-o'], 'C-t': ['C-t'], 'C-r': ['C-r'], 'C-l': ['C-l'],
   // Prompt
   'C-s': ['C-s'], 'C-j': ['C-j'], 'C-_': ['C-_'], 'C-w': ['C-w'], 'C-u': ['C-u'],
 };
-const CONFIRM = ['Escape', 'BTab', 'C-c', 'Escape Escape', 'C-x C-k C-x C-k'];
+const CONFIRM = ['Escape', 'BTab', 'C-c', 'Escape Escape', 'C-x C-k C-x C-k', 'C-c C-c'];
 
 const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const buttons = [...html.matchAll(/<button\b[^>]*\bdata-key="([^"]+)"[^>]*>/g)].map((m) => ({ id: m[1], tag: m[0] }));
@@ -47,7 +48,7 @@ test('bar layout: row 1 ← ↑ ↓ → Enter, row 2 Esc mode Stop Copy ☰ Ctrl
   assert.deepEqual(rows, [['Left', 'Up', 'Down', 'Right', 'Enter'], ['Escape', 'BTab', 'C-c', 'Copy', '☰ Ctrl']]);
 });
 
-test('confirm only on Esc, mode, Stop, Rewind, Stop subagents', () => {
+test('confirm only on Esc, mode, Stop, Rewind, Stop subagents, Quit Claude', () => {
   const confirmed = buttons.filter((b) => /data-confirm=/.test(b.tag)).map((b) => b.id);
   assert.deepEqual(confirmed.sort(), [...CONFIRM].sort());
 });

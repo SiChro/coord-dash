@@ -41,8 +41,8 @@ project, you agree that:
 
 1. **Origin.** The contribution is your own original work, or you have the right to submit it
    under these terms. If your employer has rights to your work, you have their permission.
-2. **License to the maintainer.** You grant Simon Chromec and his successors and assigns
-   (including any company he transfers the project to) a perpetual,
+2. **License to the maintainer.** You grant Simon Chromec and any successors and assigns
+   (including any company the project is transferred to) a perpetual,
    worldwide, non-exclusive, royalty-free, irrevocable license to use, reproduce, modify,
    distribute, sublicense and **relicense** your contribution, under the AGPL-3.0, under any other
    open-source license, and under proprietary or commercial licenses.

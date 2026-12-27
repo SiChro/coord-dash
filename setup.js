@@ -1,101 +1,61 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Simon Chromec
-// Interactive setup: writes ~/.config/coord-dash/config.json (mode 600).
-//   node setup.js            create or update (keeps existing values as defaults)
-//   node setup.js --rotate   also rotate the cookie secret (logs out every browser)
-import { execFileSync } from 'node:child_process';
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import readline from 'node:readline';
+// The setup of coord-dash. It asks; nothing is installed without your OK.
+//   node setup.js            set up, or change something later
+//   node setup.js --check    look at everything and say what is missing (changes nothing)
+//   node setup.js --rotate   log out every browser
+const [major] = process.versions.node.split('.').map(Number);
+if (major < 22) {
+  console.error(`coord-dash needs Node.js 22.13 or newer; this is ${process.versions.node}. See docs/install.md.`);
+  process.exit(1);
+}
+const { default: crypto } = await import('node:crypto');
+const { default: path } = await import('node:path');
+const { fileURLToPath } = await import('node:url');
+const { shown, Sys } = await import('./src/setup/system.js');
+const { Services } = await import('./src/setup/service.js');
+const { Stopped, Ui } = await import('./src/setup/ui.js');
+const { readConfig, saveConfig, Setup } = await import('./src/setup/flow.js');
 
-const CONFIG_PATH =
-  process.env.COORD_DASH_CONFIG || path.join(os.homedir(), '.config', 'coord-dash', 'config.json');
+const args = process.argv.slice(2);
+const sys = new Sys();
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const services = new Services(sys, dir);
+const here = path.join(dir, 'setup.sh');
+const ui = new Ui({ again: here.startsWith(`${sys.home}/`) && !/[^\w./-]/.test(here) ? here.replace(sys.home, '~') : shown([here]) });
 
-let existing = {};
-try {
-  existing = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
-} catch {}
-
-let running = [];
-try {
-  running = execFileSync('tmux', ['list-sessions', '-F', '#{session_name}'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-    .split('\n')
-    .filter(Boolean);
-} catch {}
-
-const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-// Hidden input: while a password is asked, echo only the prompt (readline re-draws
-// "prompt + typed text" on every key), never the typed characters.
-let hiddenPrompt = null;
-const write = rl._writeToOutput.bind(rl);
-rl._writeToOutput = (s) => {
-  if (hiddenPrompt === null) return write(s);
-  if (s.startsWith(hiddenPrompt)) write(hiddenPrompt);
-  else if (/[\r\n]/.test(s)) write('\n');
-};
-const ask = (q, def) =>
-  new Promise((r) => rl.question(def ? `${q} [${def}]: ` : `${q}: `, (a) => r(a.trim() || def || '')));
-const askHidden = (q) =>
-  new Promise((r) => {
-    hiddenPrompt = q;
-    rl.question(q, (a) => {
-      hiddenPrompt = null;
-      r(a);
-    });
-  });
-
-console.log(`coord-dash setup -> ${CONFIG_PATH}`);
-if (running.length) console.log(`tmux sessions running now: ${running.join(', ')}`);
-
-let passwordHash = existing.passwordHash;
-const change = !passwordHash || (await ask('Change password? (y/N)', 'n')).toLowerCase().startsWith('y');
-if (change) {
-  for (;;) {
-    const a = await askHidden('New dashboard password (min 12 chars): ');
-    if (a.length < 12) {
-      console.log('Too short.');
-      continue;
-    }
-    const b = await askHidden('Repeat password: ');
-    if (a !== b) {
-      console.log('Passwords differ.');
-      continue;
-    }
-    const salt = crypto.randomBytes(16);
-    passwordHash = `scrypt$${salt.toString('base64')}$${crypto.scryptSync(a, salt, 32).toString('base64')}`;
-    break;
+async function main() {
+  if (args.some((a) => !['--check', '--rotate'].includes(a))) {
+    ui.say('node setup.js            set up, or change something later\nnode setup.js --check    look at everything and say what is missing (changes nothing)\nnode setup.js --rotate   log out every browser');
+    return args.some((a) => ['--help', '-h'].includes(a)) ? 0 : 1;
   }
+  if (args.includes('--check')) {
+    const { check } = await import('./src/setup/doctor.js');
+    const list = await check({ sys, services });
+    for (const x of list) {
+      ui[x.ok ? 'good' : x.ok === null ? 'note' : 'bad'](x.what);
+      if (!x.ok && x.fix) ui.info(`  ${x.fix}`);
+    }
+    const n = list.filter((x) => x.ok === false).length;
+    ui.say(n ? `\n${n} thing${n === 1 ? '' : 's'} to repair. More help: docs/install.md` : '\nEverything needed is there.');
+    return n ? 1 : 0;
+  }
+  if (args.includes('--rotate')) {
+    const raw = readConfig(sys.config);
+    if (!raw.passwordHash) { ui.say('coord-dash is not set up yet. Run: node setup.js'); return 1; }
+    saveConfig(sys.config, { ...raw, cookieSecret: crypto.randomBytes(32).toString('base64url') });
+    ui.say('Every browser is logged out once coord-dash has been restarted.');
+    return 0;
+  }
+  if (sys.uid === 0) { ui.note('You are root. Better run this as the user your agents run as: everything belongs to that user.'); if (!await ui.yes('Go on anyway?', false)) return 1; }
+  if (!process.stdin.isTTY) { ui.say('The setup asks questions, so it needs a terminal. Run it there: node setup.js'); return 1; }
+  return new Setup({ ui, sys, services }).run();
 }
 
-const defSessions = (existing.sessions || running).join(',');
-const sessions = (await ask('Sessions shown by default (comma-separated)', defSessions))
-  .split(',')
-  .map((s) => s.trim())
-  .filter((s) => /^[A-Za-z0-9_-]{1,64}$/.test(s));
-const host = await ask('Listen address (127.0.0.1 behind tailscale serve, or your 100.x Tailscale IP)', existing.host || '127.0.0.1');
-const port = Number(await ask('Port', String(existing.port || 7681)));
-const logins = (
-  await ask('Allowed Tailscale logins, comma-separated (empty = any tailnet user; needs tailscale serve)', (existing.allowedTailscaleLogins || []).join(','))
-)
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
-rl.close();
-
-const cfg = {
-  ...existing,
-  host,
-  port,
-  sessions,
-  allowedTailscaleLogins: logins,
-  passwordHash,
-  cookieSecret:
-    process.argv.includes('--rotate') || !existing.cookieSecret ? crypto.randomBytes(32).toString('base64url') : existing.cookieSecret,
-};
-fs.mkdirSync(path.dirname(CONFIG_PATH), { recursive: true, mode: 0o700 });
-fs.writeFileSync(CONFIG_PATH, JSON.stringify(cfg, null, 2) + '\n', { mode: 0o600 });
-fs.chmodSync(CONFIG_PATH, 0o600);
-console.log(`Saved ${CONFIG_PATH}`);
+main().then((code) => process.exit(code), (e) => {
+  if (e instanceof Stopped) { ui.say('\nStopped. What is done is saved. Go on later with: node setup.js'); process.exit(130); }
+  console.error(`\nThe setup could not go on: ${e.message}`);
+  if (process.env.DEBUG) console.error(e);
+  process.exit(1);
+});

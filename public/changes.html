@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>coord-dash · changes</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body class="changes">
+<header>
+  <strong>coord-dash</strong>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs">Logs</a><a href="/settings">Settings</a></nav>
+  <span class="spacer"></span>
+  <a id="needs" class="btn needs" href="/overview#inbox" hidden>Needs you <b>0</b></a>
+</header>
+<div id="cbar">
+  <select id="root" aria-label="Project"></select>
+  <button type="button" id="refresh">Refresh</button>
+  <span id="cinfo" class="muted"></span>
+</div>
+<main id="cmain">
+  <section class="group" id="since" aria-labelledby="since-h">
+    <div class="row"><h2 id="since-h">Since you last looked</h2><span class="spacer"></span><button type="button" id="markseen" class="primary">Mark as seen</button></div>
+    <p class="help" id="since-what"></p>
+    <div id="since-body"></div>
+  </section>
+  <section class="group" id="now" aria-labelledby="now-h">
+    <h2 id="now-h">Now</h2>
+    <div id="now-body"></div>
+  </section>
+  <section class="group" id="wts" aria-labelledby="wts-h" hidden>
+    <h2 id="wts-h">Worktrees</h2>
+    <p class="help">Separate working folders of the same project, each on its own branch (agents often use them to work in parallel).</p>
+    <div id="wts-body"></div>
+  </section>
+  <section class="group" id="log" aria-labelledby="log-h">
+    <h2 id="log-h">Recent commits</h2>
+    <div id="log-body"></div>
+  </section>
+  <section class="group" id="diff" aria-labelledby="diff-h" hidden>
+    <div class="row"><h2 id="diff-h"></h2><span class="spacer"></span><button type="button" id="diffclose">Close</button></div>
+    <div id="diff-body"></div>
+  </section>
+</main>
+<script src="/nav.js"></script>
+<script src="/changes.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<!-- macOS launchd agent (optional): llama.cpp's server for models on this computer. It listens only
+     on this computer and asks for a key. Written by `node setup.js`, which fills in the @…@ parts. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>coord-dash-llama</string>
+  <key>ProgramArguments</key>
+  <array>
+@ARGS@
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>@HOME@/Library/Logs/coord-dash-llama.log</string>
+  <key>StandardErrorPath</key>
+  <string>@HOME@/Library/Logs/coord-dash-llama.log</string>
+</dict>
+</plist>

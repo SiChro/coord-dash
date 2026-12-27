@@ -1,0 +1,19 @@
+❯ Run exactly this with the Bash tool, nothing else: touch /srv/other/first.txt
+
+● Bash(touch /srv/other/first.txt)
+  ⎿  Running…
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Create the empty file first.txt at the given path
+
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ touch /srv/other/first.txt
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and always allow access to
+      /srv/other/a-folder-with-a-long-name-so-that-this-choice-needs-two-lines from this project
+   3. Yes, and switch to auto mode · auto mode handles these prompts for you
+   4. No

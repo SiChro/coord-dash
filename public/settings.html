@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>coord-dash · settings</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body class="settings">
+<header>
+  <strong>coord-dash</strong>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs">Logs</a><a href="/settings">Settings</a></nav>
+  <span class="spacer"></span>
+  <a id="needs" class="btn needs" href="/overview#inbox" hidden>Needs you <b>0</b></a>
+</header>
+<main id="st">
+  <nav id="st-nav" aria-label="Settings">
+    <input id="st-find" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off">
+    <div id="st-list"></div>
+  </nav>
+  <div id="st-body">
+    <a id="st-back" href="/settings">‹ All settings</a>
+    <h1 id="st-title"></h1>
+    <p id="st-none" class="muted" hidden>Nothing found.</p>
+    <section class="group" data-sec="appearance" id="own-look">
+      <div class="boolrow"><input type="checkbox" id="own"><label for="own">This device has its own look</label></div>
+      <p class="help">On: what you change on this page is kept in this browser only, for example larger text on the phone. Off: all your devices look the same.</p>
+    </section>
+    <form id="form" novalidate>
+      <div id="groups"></div>
+      <div class="savebar">
+        <button type="submit" class="primary" id="save">Save</button>
+        <button type="button" id="undo">Undo my changes</button>
+        <span id="saved" class="muted" role="status"></span>
+      </div>
+    </form>
+    <section class="group" data-sec="workspace" hidden>
+      <h2>Models, knowledge, prompts</h2>
+      <p class="help">Models of your own (assistants) with picture, system prompt and knowledge, knowledge bases with your documents, prompts and ready-made instructions.</p>
+      <div class="row"><a class="btn" href="/workspace">Open the workspace</a></div>
+    </section>
+    <section class="group" data-sec="keys">
+      <h2>On the Chat page</h2>
+      <p class="help">On a Mac ⌘ instead of Ctrl. The terminals on the Live page get every key as it is.</p>
+      <table class="htable keys" id="keys"></table>
+    </section>
+    <section class="group" data-sec="notifications" aria-labelledby="test-h">
+      <h2 id="test-h">Try it</h2>
+      <p class="help">Sends a message to your ntfy topic right away, using the saved settings (save first).</p>
+      <div class="row"><button type="button" id="test">Send a test notification</button><span id="testres" role="status"></span></div>
+      <h3>Recent notifications</h3>
+      <p class="help">What coord-dash sent or held back since it started, newest first.</p>
+      <div id="history"></div>
+    </section>
+    <section class="group" data-sec="connections">
+      <h2>Programs and model servers</h2>
+      <p class="help">Checked without using any of your allowance. The addresses of model servers are set in the config file only (“ask”), because they get to read what you ask.</p>
+      <div id="conns"><p class="muted">Checking…</p></div>
+      <div class="row"><button type="button" id="recheck">Check again</button></div>
+    </section>
+    <section class="group" data-sec="connections">
+      <h2>Models on offer</h2>
+      <p class="help">What Claude Code and Codex report for your account right now. A new chat always asks them again.</p>
+      <div id="offer"></div>
+    </section>
+    <section class="group" data-sec="data">
+      <h2>Storage</h2>
+      <p class="help">What coord-dash keeps on this machine.</p>
+      <div id="storage"><p class="muted">Counting…</p></div>
+    </section>
+    <section class="group" data-sec="backup">
+      <h2>Settings</h2>
+      <p class="help">Everything you have changed in the settings, as a file. Passwords and tokens are left out. When you load such a file, it is shown as changes first; nothing applies until you save.</p>
+      <div class="row"><button type="button" id="set-out">Download settings</button><button type="button" id="set-in">Load a file…</button></div>
+      <h2>Library</h2>
+      <p class="help">Instructions, prompts and models of your own as a file. The documents of knowledge bases are not in it.</p>
+      <div class="row"><a class="btn" href="/api/library/all" download>Download library</a><button type="button" id="lib-in">Load a file…</button></div>
+      <h2>Private chats</h2>
+      <p class="help">Bring in conversations from a file: exports of ChatGPT, Claude and other chat programs, or files downloaded here. They become private chats that you can go on with a model on this machine.</p>
+      <div class="row"><a class="btn" href="/api/export?key=all" download>Download all private chats</a><button type="button" id="chat-in">Import chats…</button><button type="button" id="chat-del" class="warn">Delete all private chats…</button></div>
+      <p id="backup-note" role="status"></p>
+      <input type="file" id="pick" accept=".json,application/json" hidden>
+    </section>
+    <section class="group" data-sec="chats">
+      <h2>Archived</h2>
+      <p class="help">Taken out of the list on the Chat page. Nothing was deleted, and the search there still finds them.</p>
+      <div id="archived"></div>
+    </section>
+    <section class="group" data-sec="chats">
+      <h2>Folders</h2>
+      <p class="help">Folders for the list on the Chat page. Deleting a folder keeps its conversations.</p>
+      <div id="folders"></div>
+      <div class="row"><input type="text" id="folder-new" maxlength="60" placeholder="New folder" aria-label="Name of a new folder"><button type="button" id="folder-add">Add</button></div>
+    </section>
+    <section class="group" data-sec="reports" aria-labelledby="reps-h">
+      <h2 id="reps-h">Status reports</h2>
+      <p class="help">Made with "Wrong?" on an Overview card: what coord-dash saw when it showed the wrong status. "Copy" puts one on your clipboard as text, to hand to whoever improves the detection. It contains what was on the agent's screen, so read it before you pass it on.</p>
+      <div id="reports"></div>
+    </section>
+    <section class="group" data-sec="actions" aria-labelledby="acts-h">
+      <h2 id="acts-h">Recent actions</h2>
+      <p class="help">What was done through the dashboard, newest first: logins, messages (only their length, never the text), keys, Fit, files opened, settings changed, read-only mode. Kept in the action log file on the server.</p>
+      <div id="actions"></div>
+    </section>
+    <section class="group" data-sec="accounts" id="accounts"><p class="muted">Loading…</p></section>
+    <section class="group" data-sec="security">
+      <h2>Logins</h2>
+      <p class="help" id="logins"></p>
+      <div class="row"><button type="button" id="logout2">Log out here</button><button type="button" id="logout3">Log out all other browsers</button><span id="logout-note" role="status"></span></div>
+      <h2>Password</h2>
+      <div id="own-pw"><p class="help">Your password is set on the machine itself: run <code>node setup.js</code> in the coord-dash folder. Who may reach this page at all is decided by Tailscale and by “allowedTailscaleLogins” in the config file.</p></div>
+      <h2>What is protected</h2>
+      <p class="help">Files on the protected list in the config file, keys and passwords are never shown, whatever is set here. Models that answer private chats run on this machine. Claude Code and Codex send what they read to their providers, as they do in a terminal.</p>
+    </section>
+    <section class="group" data-sec="about">
+      <h2>coord-dash</h2>
+      <dl class="facts" id="about"></dl>
+      <p class="help">Free software under the GNU Affero General Public License, version 3. It comes without any warranty.</p>
+    </section>
+  </div>
+</main>
+<script src="/nav.js"></script>
+<script src="/md.js"></script>
+<script src="/library.js"></script>
+<script src="/team.js"></script>
+<script src="/accounts.js"></script>
+<script src="/settings.js"></script>
+</body>
+</html>

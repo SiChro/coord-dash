@@ -6,15 +6,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>coord-dash · login</title>
 <link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
 <link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
 </head>
 <body class="login">
 <form id="login" autocomplete="on">
   <h1>coord-dash</h1>
-  <input type="text" name="username" value="coord-dash" autocomplete="username" hidden>
+  <label id="who" hidden>Name <input id="name" type="text" name="username" value="" autocomplete="username" maxlength="60" placeholder="Empty for the main account" autocapitalize="none" spellcheck="false"></label>
   <label>Password <input id="pw" type="password" autocomplete="current-password" required autofocus></label>
   <button type="submit">Log in</button>
   <p id="err" class="err" role="alert"></p>
+</form>
+<form id="choose" autocomplete="on" hidden>
+  <h1>Choose your password</h1>
+  <p class="help">The password you were given was only for the first login. Choose one that only you know, with at least 12 characters.</p>
+  <input type="text" name="username" id="name2" autocomplete="username" hidden>
+  <label id="oldbox" hidden>Password you were given <input id="old" type="password" autocomplete="current-password"></label>
+  <label>New password <input id="new1" type="password" autocomplete="new-password" minlength="12" required></label>
+  <label>Once more <input id="new2" type="password" autocomplete="new-password" required></label>
+  <button type="submit">Save and go on</button>
+  <button type="button" id="leave" class="linkish">Log out</button>
+  <p id="err2" class="err" role="alert"></p>
 </form>
 <script src="/login.js"></script>
 </body>

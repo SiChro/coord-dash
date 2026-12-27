@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 Simon Chromec
+# systemd *user* unit (optional): llama.cpp's server for models on this computer. It listens only on
+# this computer and asks for a key. Written by `node setup.js`, which fills in @ARGS@.
+[Unit]
+Description=llama.cpp server for coord-dash
+
+[Service]
+Type=simple
+ExecStart=@ARGS@
+Environment=LANG=C.UTF-8
+Restart=on-failure
+RestartSec=5
+Nice=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

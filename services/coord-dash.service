@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 Simon Chromec
-# systemd *user* unit. Installed by the README step that replaces @NODE@ and @DIR@ (see README).
+# systemd *user* unit. `node setup.js` fills in the @…@ parts and installs it (by hand: see README).
 [Unit]
 Description=coord-dash: browser view of tmux coordinator sessions
 After=network-online.target
@@ -8,7 +8,9 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=@DIR@
-ExecStart=@NODE@ @DIR@/server.js
+ExecStart="@NODE@" "@DIR@/server.js"
+# where tmux, Claude Code, Codex and Node are
+Environment="PATH=@PATH@"
 Environment=LANG=C.UTF-8
 Environment=NODE_ENV=production
 Restart=on-failure

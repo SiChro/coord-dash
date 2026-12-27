@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
-<!-- macOS launchd agent: runs coord-dash while you are logged in. Installed by the README step
-     that replaces @NODE@, @DIR@, @HOME@ and @PATH@ (PATH must contain tmux). -->
+<!-- macOS launchd agent: runs coord-dash while you are logged in. `node setup.js` fills in the
+     @…@ parts and installs it (PATH must contain tmux). -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>

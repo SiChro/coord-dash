@@ -1,0 +1,16 @@
+❯ Add the new button.
+
+● I need one decision before I continue.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Button color
+
+  │ Which color should the button be? This choice sets the button's main visual style across the
+  │ page.
+  ❯ 1. Blue
+       A cool, calm color often used for primary actions.
+    2. Green
+       A fresh, positive color often associated with success.
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

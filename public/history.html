@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>coord-dash · history</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body class="history">
+<header>
+  <strong>coord-dash</strong>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs">Logs</a><a href="/settings">Settings</a></nav>
+  <span class="spacer"></span>
+  <a id="needs" class="btn needs" href="/overview#inbox" hidden>Needs you <b>0</b></a>
+</header>
+<form id="hbar" role="search">
+  <select id="who" aria-label="Agent"></select>
+  <span class="daynav">
+    <button type="button" id="prev" title="Earlier day with activity">◀</button>
+    <input type="date" id="date" aria-label="Day">
+    <button type="button" id="next" title="Later day with activity">▶</button>
+    <button type="button" id="today">Today</button>
+  </span>
+  <input id="hq" type="search" placeholder="Search all days…" minlength="2" maxlength="200" aria-label="Search text">
+  <button type="submit" class="primary">Search</button>
+  <a class="btn" id="toask" href="/ask">Ask a question →</a>
+</form>
+<div id="filters" role="group" aria-label="Show"></div>
+<main id="hmain">
+  <p id="hsum" class="counts"></p>
+  <div id="timeline"></div>
+  <p id="hnone" class="muted" role="status" hidden></p>
+  <p id="hinfo" class="muted"></p>
+</main>
+<script src="/nav.js"></script>
+<script src="/history.js"></script>
+</body>
+</html>

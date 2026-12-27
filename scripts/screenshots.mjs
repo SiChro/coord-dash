@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Simon Chromec
-// Regenerates docs/screenshot-*.png: neutral fake sessions, isolated tmux server + coord-dash.
+// Regenerates docs/screenshot-desktop.png, the Live page (the others are taken from test/docker-demo.sh): neutral fake sessions, isolated tmux server + coord-dash.
 // Run: node scripts/screenshots.mjs   (needs the same setup as npm run test:browser)
 import { spawn, execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -11,7 +11,7 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const cfgFile = path.join(ROOT, 'test/browser.config.json'); // same machine settings as the browser test
 const cfgLocal = fs.existsSync(cfgFile) ? JSON.parse(fs.readFileSync(cfgFile, 'utf8')) : {};
-const { chromium } = await import(cfgLocal.playwrightCore || 'playwright-core');
+const { chromium } = await import(process.env.PW_CORE || cfgLocal.playwrightCore || 'playwright-core');
 const OUT = path.join(ROOT, 'docs');
 fs.mkdirSync(OUT, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-shot-'));
@@ -59,27 +59,29 @@ const worker = [
   `  ${E}[1m❯ 1. Yes${E}[0m`,
   '    2. No, keep editing',
 ].join('\r\n');
-fs.writeFileSync(path.join(tmp, 'a.txt'), coord);
-fs.writeFileSync(path.join(tmp, 'b.txt'), worker);
-tmux('new-session', '-d', '-s', 'coordinator', '-x', '96', '-y', '28', `printf '%s' "$(cat ${tmp}/a.txt)"; exec sleep 100000`);
-tmux('new-session', '-d', '-s', 'worker', '-x', '96', '-y', '28', `printf '%s' "$(cat ${tmp}/b.txt)"; exec sleep 100000`);
-
-const PASSWORD = 'screenshot-password';
-const salt = crypto.randomBytes(16);
-const cfgPath = path.join(tmp, 'config.json');
-fs.writeFileSync(cfgPath, JSON.stringify({
-  host: '127.0.0.1', port: 7698, sessions: ['coordinator', 'worker'], pollMs: 200, tmuxSocket: sock, secureCookie: false,
-  passwordHash: `scrypt$${salt.toString('base64')}$${crypto.scryptSync(PASSWORD, salt, 32).toString('base64')}`,
-  cookieSecret: crypto.randomBytes(32).toString('base64url'),
-}), { mode: 0o600 });
-const server = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, COORD_DASH_CONFIG: cfgPath } });
-await new Promise((ok) => server.stdout.on('data', (d) => /listening/.test(d) && ok()));
-const env = { ...process.env };
-if (cfgLocal.libDir) env.LD_LIBRARY_PATH = [cfgLocal.libDir, env.LD_LIBRARY_PATH].filter(Boolean).join(':');
-if (cfgLocal.fontsConf) env.FONTCONFIG_FILE = cfgLocal.fontsConf;
-const browser = await chromium.launch({ executablePath: cfgLocal.chrome || undefined, env });
+let server, browser;
 try {
-  for (const [name, w, h, opts] of [['screenshot-desktop', 1280, 720, {}], ['screenshot-phone', 390, 760, { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }]]) {
+  fs.writeFileSync(path.join(tmp, 'a.txt'), coord);
+  fs.writeFileSync(path.join(tmp, 'b.txt'), worker);
+  tmux('new-session', '-d', '-s', 'coordinator', '-x', '96', '-y', '28', `printf '%s' "$(cat ${tmp}/a.txt)"; exec sleep 100000`);
+  tmux('new-session', '-d', '-s', 'worker', '-x', '96', '-y', '28', `printf '%s' "$(cat ${tmp}/b.txt)"; exec sleep 100000`);
+
+  const PASSWORD = 'screenshot-password';
+  const salt = crypto.randomBytes(16);
+  const cfgPath = path.join(tmp, 'config.json');
+  fs.writeFileSync(cfgPath, JSON.stringify({
+    host: '127.0.0.1', port: 7698, sessions: ['coordinator', 'worker'], pollMs: 200, tmuxSocket: sock, secureCookie: false,
+    stateDir: path.join(tmp, 'state'), log: { intervalSec: 2 },
+    passwordHash: `scrypt$${salt.toString('base64')}$${crypto.scryptSync(PASSWORD, salt, 32).toString('base64')}`,
+    cookieSecret: crypto.randomBytes(32).toString('base64url'),
+  }), { mode: 0o600 });
+  server = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, COORD_DASH_CONFIG: cfgPath } });
+  await new Promise((ok) => server.stdout.on('data', (d) => /listening/.test(d) && ok()));
+  const env = { ...process.env };
+  if (cfgLocal.libDir) env.LD_LIBRARY_PATH = [cfgLocal.libDir, env.LD_LIBRARY_PATH].filter(Boolean).join(':');
+  if (cfgLocal.fontsConf) env.FONTCONFIG_FILE = cfgLocal.fontsConf;
+  browser = await chromium.launch({ executablePath: process.env.CHROME || cfgLocal.chrome || undefined, env });
+  for (const [name, w, h, opts] of [['screenshot-desktop', 1280, 720, {}]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...opts });
     const page = await ctx.newPage();
     await page.goto('http://127.0.0.1:7698/login');
@@ -95,9 +97,9 @@ try {
     await ctx.close();
   }
 } finally {
-  await browser.close();
-  server.kill();
-  tmux('kill-server');
-  fs.rmSync(tmp, { recursive: true, force: true });
+  try { await browser?.close(); } finally {
+    server?.kill();
+    try { tmux('kill-server'); } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  }
 }
 console.log('ok');

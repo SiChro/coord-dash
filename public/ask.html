@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only · Copyright (C) 2026 Simon Chromec -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>coord-dash · ask</title>
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#16181d">
+<link rel="stylesheet" href="/style.css">
+<script src="/theme.js"></script>
+</head>
+<body class="ask">
+<header>
+  <strong>coord-dash</strong>
+  <nav class="pages" aria-label="Pages"><a href="/chat">Chat</a><a href="/">Live</a><a href="/overview">Overview</a><a href="/history">History</a><a href="/changes">Changes</a><a href="/files">Files</a><a href="/logs">Logs</a><a href="/settings">Settings</a></nav>
+  <span class="spacer"></span>
+  <a id="needs" class="btn needs" href="/overview#inbox" hidden>Needs you <b>0</b></a>
+</header>
+<main id="ask">
+  <h1>Ask</h1>
+  <p class="muted">Ask in your own words what the agents did. A language model on this machine looks it up in the <a href="/history">History</a>; nothing is sent to the internet.</p>
+  <div id="setup" hidden></div>
+  <form id="qform">
+    <textarea id="q" rows="2" maxlength="1000" placeholder="For example: What happened last night?" aria-label="Your question"></textarea>
+    <div class="row">
+      <select id="who" aria-label="Agent"><option value="">All agents</option></select>
+      <span class="spacer"></span>
+      <button type="submit" id="go" class="primary">Ask</button>
+    </div>
+  </form>
+  <div id="ideas" role="group" aria-label="Examples"></div>
+  <p id="ask-status" class="muted" role="status"></p>
+  <div id="answers"></div>
+  <p id="ask-model" class="muted"></p>
+</main>
+<script src="/nav.js"></script>
+<script src="/md.js"></script>
+<script src="/ask.js"></script>
+</body>
+</html>

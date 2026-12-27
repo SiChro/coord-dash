@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Simon Chromec
 // coord-dash browser client. Renders tmux capture-pane snapshots into read-only xterm.js
 // terminals; input goes to the server, which uses tmux send-keys.
-/* global Terminal, Unicode11Addon */
+/* global Terminal, Unicode11Addon, CoordDash */
 'use strict';
 
 const STORE = 'coord-dash.panels';
@@ -26,10 +26,28 @@ async function api(path, body) {
     headers: { 'Content-Type': 'application/json', 'X-Coord-Dash': '1' },
     body: JSON.stringify(body),
   });
-  if (r.status === 401) { location.href = '/login'; throw new Error('login required'); }
+  if (r.status === 401) { CoordDash.login(); throw new Error('login required'); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { code: j.code || null, question: j.question || null });
   return j;
+}
+
+// Type something into an agent (/api/send or /api/key). When its screen is not a plain prompt
+// (a question, a menu, scroll mode, no Claude Code in front) the server types nothing and says
+// why; we ask, and try again with the answer. → false when the user says no.
+async function typeInto(path, body, what) {
+  const agreed = [];
+  for (;;) {
+    try {
+      await api(path, agreed.length ? { ...body, confirm: agreed } : body);
+      return true;
+    } catch (err) {
+      if (!['copymode', 'dialog', 'sessions', 'shell'].includes(err.code) || agreed.includes(err.code)) throw err;
+      const ask = err.code === 'copymode' ? `Leave scroll mode and send ${what}?` : `Send ${what} anyway?`;
+      if (!confirm([err.message, err.question, ask].filter(Boolean).join('\n\n'))) return false;
+      agreed.push(err.code);
+    }
+  }
 }
 
 function makeTerm(opts) {
@@ -51,9 +69,10 @@ function makeTerm(opts) {
 const {
   fitFontSize, copyText, termSize, minPanelPx, columnCount, rowCounts, equalSizes, dragSplit, restoreLayout,
 } = window.CoordDashLib;
-const wide = window.matchMedia('(min-width: 601px)');
+// A phone, upright or sideways (style.css has the same rule). Not a tablet whose keyboard is open.
+const phoneMq = window.matchMedia('(max-width: 600px), (max-width: 1000px) and (max-height: 500px) and (pointer: coarse)');
 const FONT = { wide: 13, phone: 11 }; // terminal font size in px
-const baseFont = () => (wide.matches ? FONT.wide : FONT.phone);
+const baseFont = () => (phoneMq.matches ? FONT.phone : FONT.wide);
 const SCROLLBAR = 14; // room right of the text for the scrollbar (.term .xterm padding-right)
 const DIVIDER = 12; // px: grab area between panels
 const COL_PX = 480; // a row holds as many panels side by side as fit at this width
@@ -61,11 +80,11 @@ const USER_SCROLL_MS = 1000; // scroll events this soon after wheel/touch/drag i
 let fontsReady = false;
 
 // ---------------------------------------------------------------- terminal size
-// Each tmux window is resized to what fits its panel at the base font (POST /api/resize,
-// tmux resize-window + window-size manual). Until tmux has caught up (or when another browser
-// set a different size) the terminal is fitted by shrinking the font, never with a CSS
-// transform: xterm maps mouse clicks with its own cell size, so a scaled terminal would
-// select the wrong characters.
+// coord-dash never changes an agent's window size by itself: the panel shows the tmux window
+// at whatever size it has, fitted by shrinking the font (never with a CSS transform: xterm
+// maps mouse clicks with its own cell size, so a scaled terminal would select the wrong
+// characters). Only the Fit button (desktop) resizes the tmux window to what fits the panel at
+// the base font (POST /api/resize: tmux resize-window + window-size manual).
 
 // Cell size at a font size, measured by a hidden probe terminal (same font, same renderer).
 const probes = new Map();
@@ -104,36 +123,31 @@ function wantSize(p) {
   return termSize({ width: p.screen.offsetWidth - SCROLLBAR, height: p.screen.offsetHeight, cellW: cell.w, cellH: cell.h });
 }
 
-// Ask tmux for the panel's size. One request per session at a time, at most every 100 ms;
-// only the newest wanted size is sent. force: send even if tmux already has that size
-// (tapping a panel re-claims the session when another browser has resized it).
-function requestResize(p, force = false) {
-  const w = wantSize(p);
+// Show on the Fit button whether the agent's window differs from what fits the panel.
+// data-want (for tests and debugging) is the size Fit would ask for.
+function showFit(p, w) {
   if (!w) return;
-  p.el.dataset.want = `${w.cols}x${w.rows}`; // for tests and debugging: compare with the size label
-  const same = (a) => !!a && a.cols === w.cols && a.rows === w.rows;
-  // p.sent = last size the server accepted (the next frame may still show the old one)
-  if (!force && (same(p.pending) || (!p.pending && !p.busy && same(p.sent || p.tmux)))) return;
-  p.pending = w;
-  pumpResize(p);
+  p.el.dataset.want = `${w.cols}x${w.rows}`;
+  const differs = !p.tmux || p.tmux.cols !== w.cols || p.tmux.rows !== w.rows;
+  p.fitBtn.classList.toggle('differs', differs);
+  p.fitBtn.title = differs
+    ? `Resize the agent's window to fit this panel: ${p.tmux ? `${p.tmux.cols}×${p.tmux.rows}` : '?'} → ${w.cols}×${w.rows}`
+    : 'The agent\'s window already fits this panel';
 }
-function pumpResize(p) {
-  if (p.closed || p.busy || !p.pending || p.timer) return;
-  const wait = (p.lastSent || 0) + 100 - performance.now();
-  if (wait > 0) {
-    p.timer = setTimeout(() => { p.timer = 0; pumpResize(p); }, wait);
-    return;
-  }
-  const size = p.pending;
-  p.pending = null;
+
+// Fit button: resize the session's tmux window to what fits this panel (one request at a time).
+async function fitTmux(p) {
+  const w = wantSize(p);
+  if (!w || p.busy) return;
   p.busy = true;
-  p.lastSent = performance.now();
-  api('/api/resize', { s: p.name, ...size })
-    .then(() => { p.sent = size; })
-    .catch((err) => console.warn(`resize ${p.name}: ${err.message}`))
-    .finally(() => { p.busy = false; pumpResize(p); });
+  try {
+    await api('/api/resize', { s: p.name, ...w });
+  } catch (err) {
+    alert(`Could not resize ${p.name}: ${err.message}`);
+  } finally {
+    p.busy = false;
+  }
 }
-const resizeAll = () => panels.forEach((p) => requestResize(p));
 
 // Fit the terminal (tmux's cols × rows) into the screen area with the font size: the base
 // font when tmux already matches the panel, smaller while it doesn't. Runs only after web
@@ -141,15 +155,23 @@ const resizeAll = () => panels.forEach((p) => requestResize(p));
 function fit(p) {
   if (!fontsReady || !p.term.element) return;
   const w = wantSize(p);
-  if (w && p.tmux && w.cols === p.tmux.cols && w.rows === p.tmux.rows) {
-    // tmux matches the panel: that size was computed for the base font, so it fits exactly
-    // (fitting by measurement could settle a step below it because of rounding).
-    p.screen.classList.remove('pan');
-    if (p.term.options.fontSize !== baseFont()) p.term.options.fontSize = baseFont();
-    return;
-  }
+  showFit(p, w);
   const availW = p.screen.clientWidth;
   const availH = p.screen.clientHeight;
+  const fits = () => p.termEl.offsetWidth <= availW + 0.5 && p.termEl.offsetHeight <= availH + 0.5;
+  if (w && p.tmux && w.cols === p.tmux.cols && w.rows === p.tmux.rows) {
+    // tmux matches the panel: that size was computed for the base font, so it normally fits
+    // exactly (fitting by measurement could settle a step below it because of rounding).
+    // Some fonts render a hair wider than the probe measured: then shrink the font by just
+    // that much (the 0.25 px steps below would leave a visible gap).
+    p.screen.classList.remove('pan', 'tall');
+    if (p.term.options.fontSize !== baseFont()) p.term.options.fontSize = baseFont();
+    for (let i = 0; i < 3 && !fits(); i++) {
+      const k = Math.min(availW / p.termEl.offsetWidth, availH / p.termEl.offsetHeight);
+      p.term.options.fontSize = Math.floor(p.term.options.fontSize * k * 100) / 100;
+    }
+    if (fits()) return;
+  }
   for (let i = 0; i < 4; i++) { // the font→width relation isn't exactly linear; settle in a few steps
     const font = p.term.options.fontSize;
     const r = fitFontSize({ font, width: p.termEl.offsetWidth, height: p.termEl.offsetHeight, availW, availH, min: 6, max: baseFont() });
@@ -157,6 +179,19 @@ function fit(p) {
     if (Math.abs(r.size - font) < 0.01) break;
     p.term.options.fontSize = r.size;
   }
+  // Still taller than the panel at the smallest font (a short panel, e.g. a phone with the
+  // keyboard open): show the rows down to the last one with text, where the agent's prompt is.
+  p.screen.classList.toggle('tall', p.termEl.offsetHeight > availH + 0.5);
+  place(p);
+}
+
+// In a too-short panel, shift the terminal up (a margin, not a transform: mouse selection stays
+// exact) so that its last line with text is at the bottom of the panel.
+function place(p) {
+  if (!p.screen.classList.contains('tall') || !p.tmux) { p.termEl.style.marginTop = ''; return; }
+  const cellH = p.termEl.offsetHeight / p.tmux.rows;
+  const need = Math.min(p.tmux.rows, (p.lastRow ?? p.tmux.rows - 1) + 1) * cellH;
+  p.termEl.style.marginTop = `-${Math.max(0, Math.round(need - p.screen.clientHeight))}px`;
 }
 const fitAll = () => panels.forEach(fit);
 
@@ -195,7 +230,7 @@ function minPx() {
 // Put the panels into rows (only when the shape changes: moving a panel loses its focus).
 function buildLayout() {
   const names = [...panels.keys()];
-  const phone = !wide.matches;
+  const phone = phoneMq.matches;
   const { w, h } = gridBox();
   const counts = phone ? [] : rowCounts(names.length, columnCount(w, names.length, COL_PX));
   const key = JSON.stringify([phone, names, counts]);
@@ -238,7 +273,7 @@ function buildLayout() {
 }
 
 function applySizes() {
-  const phone = !wide.matches;
+  const phone = phoneMq.matches;
   grid.classList.toggle('phone', phone);
   grid.classList.toggle('maxed', !phone && !!lay.max);
   for (const p of panels.values()) {
@@ -329,7 +364,6 @@ function divider(kind, i, r) {
     document.body.classList.remove('dragging', 'drag-h', 'drag-v');
     applySizes();
     fitAll();
-    resizeAll();
     saveLayout();
   };
   d.addEventListener('pointerup', end);
@@ -338,7 +372,7 @@ function divider(kind, i, r) {
 }
 
 function renderTabs() {
-  tabs.hidden = wide.matches || panels.size === 0;
+  tabs.hidden = !phoneMq.matches || panels.size === 0;
   tabs.replaceChildren(...[...panels.keys()].map((n) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: n });
     b.dataset.name = n;
@@ -346,12 +380,20 @@ function renderTabs() {
     b.setAttribute('aria-selected', String(n === active));
     return b;
   }));
+  showTab();
+}
+// Bring the active tab into view, once per change (not while the tabs are being swiped).
+let tabShown = null;
+function showTab() {
+  const b = tabs.querySelector('[aria-selected="true"]');
+  if (tabs.hidden || !b || b.dataset.name === tabShown) return;
+  tabShown = b.dataset.name;
+  b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 tabs.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-name]');
   if (!b) return;
   setActive(b.dataset.name);
-  claim(panels.get(b.dataset.name));
 });
 
 function setState(p, cls, text) {
@@ -378,7 +420,12 @@ function render(p, f) {
   }
   out += '\x1b[0m\x1b[H\x1b[J' + f.lines.join('\r\n') +
     `\x1b[0m\x1b[${f.cy + 1};${f.cx + 1}H` + (f.cursor ? '\x1b[?25h' : '\x1b[?25l');
+  // the last screen line with text (for place())
+  let last = f.lines.length - 1;
+  while (last > 0 && !f.lines[last].replace(/\x1b\[[0-9;:]*m/g, '').trim()) last--;
+  p.lastRow = last;
   t.write(out, () => {
+    place(p);
     if (resized || f.reset || !p.fitted) { fit(p); p.fitted = true; }
     if (follow) t.scrollToBottom();
     if (follow && (f.reset || resized)) {
@@ -427,22 +474,63 @@ function watchScroll(p) {
   p.liveBtn.addEventListener('click', () => { p.live = true; p.term.scrollToBottom(); updateLive(p); });
 }
 
-function connect(p) {
-  if (p.es) return;
-  const es = new EventSource(`/api/stream?s=${encodeURIComponent(p.name)}`);
-  p.es = es;
-  es.addEventListener('screen', (e) => render(p, JSON.parse(e.data)));
-  es.addEventListener('gone', (e) => setState(p, 'gone', JSON.parse(e.data).error));
-  es.onerror = () => {
-    setState(p, 'down', 'reconnecting…');
-    api('/api/sessions').catch(() => {}); // redirects to /login if the session expired
+// One stream carries the screens of all panels (a browser allows only 6 connections per server).
+// When a panel is opened or closed, the server is told the new list and the others go on.
+let stream = null; // { es, id, names } (names: the list the server knows, joined)
+let streamSync = 0;
+function connect() { // (again) after the current code: opening several panels asks once
+  clearTimeout(streamSync);
+  streamSync = setTimeout(syncStream, 0);
+}
+async function syncStream() {
+  const names = document.hidden ? [] : [...panels.keys()];
+  if (!names.length) { stream?.es.close(); stream = null; return; }
+  if (!stream) { openStream(names); return; }
+  const st = stream;
+  if (!st.id || st.names === names.join()) return; // not open yet: its first message calls this again
+  st.names = names.join();
+  try { await api('/api/streams', { id: st.id, s: names }); } catch {
+    if (stream !== st) return;
+    st.es.close();
+    stream = null;
+    streamSync = setTimeout(syncStream, 1000);
+  }
+}
+function openStream(names) {
+  const es = new EventSource(`/api/streams?s=${encodeURIComponent(names.join())}`);
+  const st = stream = { es, id: null, names: '' };
+  const on = (type, fn) => es.addEventListener(type, (e) => {
+    const [name, d] = JSON.parse(e.data);
+    const p = panels.get(name);
+    if (p && stream === st) fn(p, d);
+  });
+  es.addEventListener('stream', (e) => { // the first message
+    if (stream !== st) return;
+    const d = JSON.parse(e.data);
+    st.id = d.id;
+    st.names = d.s.join();
+    connect(); // panels opened or closed meanwhile
+  });
+  on('screen', render);
+  on('gone', (p, d) => setState(p, 'gone', d.error));
+  es.onerror = async () => {
+    if (stream !== st) return;
+    st.id = null;
+    for (const p of panels.values()) setState(p, 'down', 'reconnecting…');
+    es.close(); // check access before reconnecting with the same selection
+    try {
+      const { configured, running } = await api('/api/sessions');
+      if (stream !== st) return;
+      if (!CoordDash.me.owner) for (const [name, p] of panels) if (![...configured, ...running].includes(name)) p.el.querySelector('.close').click();
+    } catch { /* the bar at the top says why */ }
+    if (stream !== st) return;
+    stream = null;
+    streamSync = setTimeout(syncStream, 3000);
   };
 }
 
-function disconnect(p) {
-  p.es?.close();
-  p.es = null;
-}
+const { drafts } = CoordDash; // what you typed but didn't send, per agent
+const { sendPhoto } = CoordDash;
 
 function addPanel(name) {
   if (panels.has(name)) return;
@@ -454,12 +542,12 @@ function addPanel(name) {
     stateEl: el.querySelector('.state'),
     liveBtn: el.querySelector('.live'),
     maxBtn: el.querySelector('.max'),
+    fitBtn: el.querySelector('.fit'),
     term: makeTerm({ cols: 80, rows: 24, fontSize: baseFont() }),
-    es: null,
     fitted: false,
     live: true, userAt: -1e9, // following the live screen; time of the last scroll input (watchScroll)
     tmux: null, // size of the last frame: the real tmux window size
-    pending: null, busy: false, timer: 0, lastSent: 0, sent: null, closed: false, observer: null, // resize requests (requestResize)
+    busy: false, closed: false, observer: null, // busy: a Fit request is on its way
   };
   el.dataset.name = name;
   el.querySelector('.name').textContent = name;
@@ -469,48 +557,141 @@ function addPanel(name) {
   panels.set(name, p);
   store.set([...panels.keys()]);
   // Load, window resize, divider drag, maximize, tab switch, message box resize: all of them
-  // change the screen area. ResizeObserver callbacks run at most once per frame.
-  p.observer = new ResizeObserver(() => { if (!p.closed) { fit(p); requestResize(p); } });
+  // change the screen area, and the terminal is re-fitted (font size only, tmux is not touched).
+  // ResizeObserver callbacks run at most once per frame.
+  p.observer = new ResizeObserver(() => { if (!p.closed) fit(p); });
   p.observer.observe(p.screen);
+  // xterm resizes late when its panel was hidden (a tab just chosen on a phone): place it again then.
+  p.placer = new ResizeObserver(() => { if (!p.closed) place(p); });
+  p.placer.observe(p.termEl);
+  // Tapping the terminal focuses xterm's hidden text field, and the browser scrolls the clipped
+  // screen area to it: undo that, only place() decides which rows a short panel shows.
+  p.screen.addEventListener('scroll', () => { if (p.screen.scrollTop) p.screen.scrollTop = 0; });
   setState(p, 'down', 'connecting…');
-  if (!document.hidden) connect(p);
+  connect();
 
   const form = el.querySelector('form');
   const ta = form.querySelector('textarea'); // not el: xterm adds its own hidden textarea
   const enter = el.querySelector('.enter');
+  ta.value = drafts.get(name);
+  ta.addEventListener('input', () => drafts.set(name, ta.value));
   ta.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!e.repeat) form.requestSubmit(); }
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = ta.value;
-    if (!text && !enter.checked) return;
-    try {
-      await api('/api/send', { s: name, text, enter: enter.checked });
-      ta.value = '';
-    } catch (err) {
-      alert(`Could not send to ${name}: ${err.message}`);
-    }
+    if (!text) { toast('Write a message first (the Enter key is in the bar below)'); return; }
+    await once(async () => {
+      try {
+        if (await typeInto('/api/send', { s: name, text, enter: enter.checked }, 'this message')) sent(text);
+      } catch (err) {
+        if (err.code === 'typed') sent(text); // it is in the agent's own input box now
+        alert(err.code === 'typed' ? err.message : `Could not send to ${name}: ${err.message}`);
+      }
+    });
   });
-  el.addEventListener('pointerdown', () => { setActive(name); claim(p); });
+  // One message at a time: a double tap must not send twice. What you type meanwhile stays.
+  const once = async (fn) => {
+    if (p.sending) return;
+    p.sending = true;
+    applyControls();
+    try { await fn(); } finally { p.sending = false; applyControls(); }
+  };
+  const sent = (text) => {
+    if (ta.value === text) ta.value = '';
+    else if (ta.value.startsWith(text)) ta.value = ta.value.slice(text.length);
+    drafts.set(name, ta.value);
+  };
+  el.querySelector('.later').addEventListener('click', async () => {
+    const text = ta.value;
+    if (!text.trim()) { ta.focus(); return; }
+    await once(async () => {
+      try {
+        await api('/api/queue', { s: name, text });
+        sent(text);
+        toast(`Will be sent when ${name} is idle`);
+        refreshControls();
+      } catch (err) {
+        alert(`Could not queue the message for ${name}: ${err.message}`);
+      }
+    });
+  });
+  // Photos: made smaller here (which also drops the place and time stored in them), saved on the
+  // server, and their path put into the message; you send it yourself.
+  const pick = el.querySelector('.photo-file');
+  const addPhotos = async (files) => {
+    if (!files.length || p.uploading) return;
+    p.uploading = true;
+    const btn = el.querySelector('.photo');
+    btn.textContent = '⏳';
+    try {
+      for (const f of files) {
+        const { path } = await sendPhoto(name, f);
+        const before = ta.value && !/\n$/.test(ta.value) ? `${ta.value}\n` : ta.value;
+        ta.value = `${before}Photo: ${path}\n`;
+        drafts.set(name, ta.value);
+      }
+      toast('Photo added to the message. Write what you want to know, then send it.');
+      ta.focus();
+    } catch (err) {
+      alert(`The photo was not added: ${err.message}`);
+    } finally {
+      p.uploading = false;
+      btn.textContent = '📷';
+      pick.value = '';
+    }
+  };
+  el.querySelector('.photo').addEventListener('click', () => pick.click());
+  pick.addEventListener('change', () => addPhotos([...pick.files]));
+  ta.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+    if (files.length && !e.clipboardData.getData('text/plain')) { e.preventDefault(); addPhotos(files); }
+  });
+  el.addEventListener('pointerdown', () => setActive(name));
   el.addEventListener('focusin', () => setActive(name));
   if (!active) setActive(name);
   p.maxBtn.addEventListener('click', () => toggleMax(name));
+  p.fitBtn.addEventListener('click', () => fitTmux(p));
+  el.querySelector('.log').href = `/logs?s=${encodeURIComponent(name)}`;
   el.querySelector('.close').addEventListener('click', () => {
     p.closed = true;
-    p.pending = null;
+    clearTimeout(p.pinTimer);
     p.observer.disconnect();
-    disconnect(p);
-    clearTimeout(p.timer);
+    p.placer.disconnect();
     p.term.dispose();
     el.remove();
     panels.delete(name);
+    connect();
     store.set([...panels.keys()]);
     if (active === name) setActive(panels.keys().next().value ?? null);
     buildLayout();
   });
   buildLayout();
   el.querySelector('.hist').addEventListener('click', () => showHistory(name));
+  loadPins(p);
+}
+
+// Pinned notes (STATUS.md, CLAUDE.md, recent reports, …) of the session's project, as a line of
+// links above its terminal; they open on the Files page. Refreshed every 5 minutes.
+async function loadPins(p) {
+  if (p.closed) return;
+  clearTimeout(p.pinTimer);
+  p.pinTimer = setTimeout(() => loadPins(p), 300e3);
+  const box = p.el.querySelector('.pins');
+  let j;
+  try {
+    const r = await fetch(`/api/files/pinned?root=${encodeURIComponent(p.name)}`);
+    if (!r.ok) { box.hidden = true; return; }
+    j = await r.json();
+  } catch { return; }
+  const link = (text, path, title) => Object.assign(document.createElement('a'), {
+    textContent: text, title, target: '_blank', rel: 'noopener',
+    href: `/files?root=${encodeURIComponent(p.name)}${path ? `&path=${encodeURIComponent(path)}` : ''}`,
+  });
+  box.replaceChildren(link('📁 Files', '', 'Browse this project\'s files (read-only)'),
+    ...j.pins.map((x) => link(x.path.split('/').pop(), x.path, x.path)));
+  box.hidden = false;
 }
 
 // ---------------------------------------------------------------- keys
@@ -520,18 +701,14 @@ const recentBox = document.getElementById('recent');
 let active = null;
 function setActive(name) {
   if (name === active) return;
+  requestAnimationFrame(() => { if (typeof applyControls === 'function') applyControls(); }); // the key bar follows the target's lock
   panels.get(active)?.el.classList.remove('active');
   active = name;
   panels.get(name)?.el.classList.add('active');
   for (const s of document.querySelectorAll('#sheet .target, #keybar .ktarget span')) s.textContent = name ?? '(no panel)';
   for (const b of tabs.querySelectorAll('button')) b.setAttribute('aria-selected', String(b.dataset.name === name));
+  showTab();
 }
-// The targeted panel's size wins: if another browser shows the same session at a different
-// size, tapping this panel (or its phone tab) resizes the session to fit here again.
-function claim(p) {
-  requestAnimationFrame(() => requestResize(p, true)); // after a tab switch has laid it out
-}
-
 // Copy: browser clipboard only, nothing is sent to tmux. Selection of the targeted panel,
 // or its visible screen when nothing is selected.
 let toastTimer = 0;
@@ -598,10 +775,12 @@ async function sendKey(b) {
   const name = active;
   if (!name || !panels.has(name)) { alert('Open a session panel first.'); return; }
   const what = b.dataset.label || b.textContent;
-  if (b.dataset.confirm && !confirm(`Send ${what} to "${name}"?`)) return;
+  // data-confirm="1": a plain question; any other text is the question itself ({name} = session)
+  const ask = b.dataset.confirm === '1' ? `Send ${what} to "${name}"?` : (b.dataset.confirm || '').replaceAll('{name}', name);
+  if (b.dataset.confirm && !confirm(ask)) return;
   try {
-    await api('/api/key', { s: name, key: b.dataset.key });
-    if (inSheet) recentAdd(b.dataset.key);
+    const ok = await typeInto('/api/key', { s: name, key: b.dataset.key }, what);
+    if (ok && inSheet) recentAdd(b.dataset.key);
   } catch (err) { alert(`Could not send ${what} to ${name}: ${err.message}`); }
 }
 // Keep focus (and the phone keyboard) in the message box when a bar key is tapped.
@@ -620,6 +799,7 @@ async function showHistory(name) {
   try { data = await api(`/api/history?s=${encodeURIComponent(name)}&lines=3000`); } catch (e) { alert(e.message); return; }
   hist.hidden = false;
   hist.querySelector('.title').textContent = `${name} — last ${data.lines.length} lines`;
+  hist.querySelector('.fulllog').href = `/logs?s=${encodeURIComponent(name)}`;
   const box = hist.querySelector('.hterm');
   histTerm?.dispose();
   histTerm = makeTerm({ cols: data.cols, rows: 20, scrollback: 10000 });
@@ -641,7 +821,8 @@ document.addEventListener('keydown', (e) => {
 });
 
 async function refreshAdd() {
-  const { running } = await api('/api/sessions');
+  let running;
+  try { ({ running } = await api('/api/sessions')); } catch { return; } // the bar at the top says why
   addSel.length = 1;
   for (const s of running.filter((n) => !panels.has(n))) addSel.add(new Option(s, s));
   addSel.options[0].textContent = addSel.length > 1 ? '+ add session…' : '+ add session (none free)';
@@ -656,12 +837,13 @@ addSel.addEventListener('change', () => {
 
 document.getElementById('logout').addEventListener('click', async () => {
   await api('/api/logout', {}).catch(() => {});
+  sessionStorage.clear(); // drafts
   location.href = '/login';
 });
 
 // Stop polling tmux while the tab is in the background.
 document.addEventListener('visibilitychange', () => {
-  for (const p of panels.values()) document.hidden ? disconnect(p) : connect(p);
+  connect();
 });
 // Track the visual viewport (phone keyboard, pinch zoom): the page is exactly as tall as what
 // is visible, so the bar sits right above the keyboard. Then re-fit and keep the box in view.
@@ -673,27 +855,154 @@ function onViewport() {
     // (A translate, unlike scale, doesn't disturb xterm's mouse mapping.)
     document.body.style.transform = vv.offsetTop > 0 ? `translateY(${Math.round(vv.offsetTop)}px)` : '';
   }
+  keyboardMode();
   buildLayout();
   fitAll();
   const f = document.activeElement;
   if (f && f.tagName === 'TEXTAREA' && grid.contains(f)) f.scrollIntoView({ block: 'nearest' });
 }
+// Phone keyboard open: only the tabs, the terminal, the message box and one row of keys stay, so
+// you can see what you are answering.
+function keyboardMode() {
+  const f = document.activeElement;
+  const h = window.visualViewport?.height ?? innerHeight;
+  document.body.classList.toggle('kb', phoneMq.matches && h < 600 && !!f && f.tagName === 'TEXTAREA' && grid.contains(f));
+}
+grid.addEventListener('focusin', () => setTimeout(onViewport, 0));
+grid.addEventListener('focusout', () => setTimeout(onViewport, 150)); // after a tap on a button has landed
 window.addEventListener('resize', onViewport);
 window.addEventListener('orientationchange', onViewport);
 window.visualViewport?.addEventListener('resize', onViewport);
 window.visualViewport?.addEventListener('scroll', onViewport);
 // Phone ↔ desktop: other layout and base font; panels re-fit through their ResizeObserver.
-wide.addEventListener('change', () => { buildLayout(); fitAll(); resizeAll(); });
+phoneMq.addEventListener('change', () => { buildLayout(); fitAll(); });
 new ResizeObserver(() => { buildLayout(); fitAll(); }).observe(grid);
+
+// ---------------------------------------------------------------- read-only mode, queued messages
+// Read-only mode (all agents, or some always) disables every input; the server refuses it too.
+// Each panel lists its messages waiting to be sent when the agent is idle.
+let controls = { readOnly: false, readOnlySessions: [] };
+const roBtn = document.getElementById('ro');
+roBtn.hidden = !CoordDash.may('settings');
+function applyControls() {
+  document.body.classList.toggle('readonly', controls.readOnly);
+  const [icon, label] = roBtn.children; // phones show only the icon
+  icon.textContent = controls.readOnly ? '🔒' : '🔓';
+  label.textContent = controls.readOnly ? ' Read-only' : ' Input on';
+  roBtn.setAttribute('aria-label', controls.readOnly ? 'Read-only' : 'Input on');
+  roBtn.setAttribute('aria-pressed', String(controls.readOnly));
+  for (const p of panels.values()) {
+    const locked = controls.readOnly || controls.readOnlySessions.includes(p.name);
+    p.el.classList.toggle('locked', locked);
+    for (const c of p.el.querySelectorAll('form textarea, form button, form input, .fit')) c.disabled = locked;
+    if (p.sending) for (const c of p.el.querySelectorAll('form button')) c.disabled = true;
+    p.el.querySelector('form textarea').placeholder = locked
+      ? (controls.readOnly ? 'Read-only mode: no input to the agents' : `${p.name} is read-only`)
+      : 'Message… (Enter sends, Shift+Enter = new line)';
+  }
+  const a = panels.get(active);
+  const lockedActive = controls.readOnly || (a && controls.readOnlySessions.includes(a.name));
+  for (const b of document.querySelectorAll('#keybar [data-key], #sheet [data-key]')) b.disabled = !!lockedActive;
+}
+async function refreshQueue() {
+  let q;
+  try { q = await api('/api/queue'); } catch { return; }
+  for (const p of panels.values()) {
+    const items = q.items.filter((i) => i.session === p.name && ['waiting', 'sending', 'failed'].includes(i.status));
+    const failed = items.filter((i) => i.status === 'failed').length;
+    const held = items.filter((i) => i.held).length;
+    const box = p.el.querySelector('.queued');
+    box.hidden = items.length === 0;
+    if (!items.length) continue;
+    const n = items.length - failed - held;
+    const msgs = (k) => `${k} message${k === 1 ? '' : 's'}`;
+    const why = items.find((i) => i.status === 'waiting' && !i.held)?.why;
+    box.querySelector('summary').textContent = [n && `⏳ ${msgs(n)} waiting until ${p.name} is idle${why ? ` (${why})` : ''}`,
+      held && `🔒 ${msgs(held)} held: read-only mode was on`, failed && `⚠ ${msgs(failed)} not sent`].filter(Boolean).join(' · ');
+    // updated in place: a refresh must not take the focus or a click in progress
+    CoordDash.morphChildren(box.querySelector('ul'), items.map((i) => {
+      const li = document.createElement('li');
+      li.dataset.key = String(i.id);
+      const failedOne = i.status === 'failed';
+      li.append(Object.assign(document.createElement('span'), { className: 'qtext', textContent: i.text, title: failedOne ? `${i.text}\n\n${i.error}` : i.text }));
+      const btn = (act, label) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label });
+        b.dataset.act = act;
+        li.append(b);
+      };
+      if (i.status === 'sending') return li;
+      if (failedOne || i.held) btn('release', failedOne ? 'Try again' : 'Send when idle');
+      if (!failedOne) btn('change', 'Change');
+      btn('cancel', failedOne ? 'Dismiss' : 'Cancel');
+      return li;
+    }));
+  }
+  queued = q.items;
+}
+let queued = []; // the messages shown last
+grid.addEventListener('click', async (e) => {
+  const b = e.target.closest('.queued button[data-act]');
+  const i = b && queued.find((x) => String(x.id) === b.closest('li').dataset.key);
+  if (!i) return;
+  const act = b.dataset.act;
+  const body = { id: i.id };
+  if (act === 'change') {
+    const text = prompt('Change the waiting message:', i.text);
+    if (text === null || !text.trim()) return;
+    body.text = text;
+  } else if (act === 'release') {
+    if (i.status === 'failed' && !confirm(`${i.error}\n\nSend this message again when ${i.session} is idle?`)) return;
+  } else if (i.status !== 'failed' && !confirm('Cancel this waiting message? It will not be sent.')) return;
+  try { await api(`/api/queue/${act}`, body); } catch (err) { alert(err.message); }
+  refreshQueue();
+});
+async function refreshControls() {
+  try {
+    const s = await api('/api/status');
+    if (s.controls) { controls = s.controls; applyControls(); }
+  } catch { /* offline: keep the last state */ }
+  refreshQueue();
+}
+roBtn.addEventListener('click', async () => {
+  const on = !controls.readOnly;
+  try {
+    const r = await api('/api/controls/readonly', { on });
+    controls.readOnly = r.readOnly;
+    applyControls();
+    toast(on ? 'Read-only: no input to the agents' : 'Input is on again');
+  } catch (err) { alert(err.message); }
+});
+setInterval(() => { if (!document.hidden) refreshControls(); }, 4000);
 
 (async () => {
   onViewport();
   await document.fonts.ready;
   fontsReady = true;
-  document.fonts.addEventListener('loadingdone', () => { resetProbes(); fitAll(); resizeAll(); });
-  const { configured, running } = await api('/api/sessions');
+  document.fonts.addEventListener('loadingdone', () => { resetProbes(); fitAll(); });
+  let configured;
+  let running;
+  try { ({ configured, running } = await api('/api/sessions')); } catch { CoordDash.startFailed(); return; }
   const saved = store.get();
   const initial = Array.isArray(saved) ? saved : configured.length ? configured : running.slice(0, 2);
-  initial.forEach(addPanel);
+  initial.filter((n) => CoordDash.me.owner || [...configured, ...running].includes(n)).forEach(addPanel);
+  store.set([...panels.keys()]);
   refreshAdd();
+  focusFromUrl();
+  refreshControls();
 })();
+
+// /?focus=name (from the overview or the Needs-you inbox): show that session's panel, make it
+// the key bar's target and put the cursor in its message box.
+function focusFromUrl() {
+  const name = new URLSearchParams(location.search).get('focus');
+  if (!name || !/^[A-Za-z0-9_-]{1,64}$/.test(name)) return;
+  history.replaceState(null, '', '/');
+  if (!panels.has(name)) addPanel(name);
+  setActive(name);
+  buildLayout();
+  const p = panels.get(name);
+  requestAnimationFrame(() => {
+    p.el.scrollIntoView({ block: 'nearest' });
+    p.el.querySelector('form textarea').focus();
+  });
+}

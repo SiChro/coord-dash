@@ -1,0 +1,10 @@
+● All tests pass now (48 passed). I committed the fix as 3f2a1c9.
+
+  Summary
+  - Fixed the date parsing in the importer
+  - Added two tests for the edge cases
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+  ? for shortcuts
