@@ -334,6 +334,19 @@ test('a new chat: program, model and folder; a new environment; it starts once; 
   await done(page);
 });
 
+test('no project yet: the box says so and leads to a new one', async () => {
+  const page = await open('/chat');
+  await page.route('**/api/started', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...(await a.json()), places: [] } }); });
+  await page.reload();
+  await page.getByRole('button', { name: 'Development', exact: true }).click();
+  const box = page.locator('[data-set=place]');
+  await box.waitFor();
+  assert.deepEqual(await box.evaluate((s) => [s.selectedIndex, s.selectedOptions[0]?.textContent]), [0, 'No project yet']);
+  await box.selectOption('+');
+  await page.locator('#ch-dlg').getByText('New environment').first().waitFor();
+  await page.close();
+});
+
 test('a development: the local model leads, alone or with helpers', async () => {
   const page = await open('/chat');
   await mode(page, 'Development');

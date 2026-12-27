@@ -132,7 +132,8 @@ export async function tryServer(sys, file) {
 }
 
 // Installs one build → { dir, server, version, devices }. An unfinished one leaves nothing behind.
-export async function installBuild(sys, rel, choice, { progress = () => {} } = {}) {
+// library(name) is asked when the system lacks a library: true = it is there now, try again.
+export async function installBuild(sys, rel, choice, { progress = () => {}, library = async () => false } = {}) {
   const base = path.join(sys.data, 'llama.cpp');
   const files = choice.names.map((n) => ({ name: n, ...rel.files.get(n) }));
   const total = files.reduce((n, f) => n + f.bytes, 0);
@@ -166,7 +167,13 @@ export async function installBuild(sys, rel, choice, { progress = () => {} } = {
     }
     const server = walk(dir).find((x) => path.basename(x) === 'llama-server');
     if (!server) throw new Error('The download contains no llama-server.');
-    const works = await tryServer(sys, server);
+    let works = await tryServer(sys, server);
+    for (const asked = new Set(); !works.ok;) {
+      const lib = /(\blib[\w.+-]+\.so[\w.]*): cannot open shared object/.exec(works.why)?.[1];
+      if (!lib || asked.has(lib) || !await library(lib)) break;
+      asked.add(lib);
+      works = await tryServer(sys, server);
+    }
     if (!works.ok) throw Object.assign(new Error(`This build does not run here: ${works.why}`), { build: true });
     if (/CUDA|Vulkan/.test(choice.kind) && !/CUDA\d|Vulkan\d/i.test(works.devices)) throw Object.assign(new Error('This build does not find the graphics card.'), { build: true });
     if (dir !== final) fs.renameSync(dir, final);

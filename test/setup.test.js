@@ -31,7 +31,7 @@ function computer(programs = {}, more = {}) {
   const sys = new Sys({ home, env: { HOME: home, PATH: `${bin}:/usr/bin:/bin`, USER: 'me', DISPLAY: ':0', ...more.env }, platform: more.platform || 'linux', arch: more.arch || 'x64', uid: 1000, fetch: more.fetch || (async () => { throw new Error('offline'); }) });
   const find = sys.find.bind(sys);
   sys.find = (p) => { const f = path.join(bin, p); return fs.existsSync(f) ? f : ['sh', 'bash', 'tar'].includes(p) ? find(p) : null; }; // nothing of the real computer
-  sys.live = async (file, args) => { sys.lived = [...(sys.lived || []), shown([path.basename(file), ...args])]; return more.live ? more.live(file, args, { home, bin }) : 0; };
+  sys.live = async (file, args, opts) => { sys.lived = [...(sys.lived || []), shown([path.basename(file), ...args])]; return more.live ? more.live(file, args, { home, bin, opts }) : 0; };
   return sys;
 }
 // Answers by a part of the question; everything that is said is kept
@@ -52,11 +52,12 @@ const hw = { cpu: { name: 'A processor' }, ram: { total: 32e9, free: 28e9 }, gpu
 const CLAUDE = 'case "$1" in --version) echo "2.1.0 (Claude Code)";; auth) if [ -e "$HOME/in" ]; then echo \'{"loggedIn":true}\'; else echo \'{"loggedIn":false}\'; exit 1; fi;; esac';
 
 test('somebody new: password, Claude installed and signed in, first tmux session, everything saved', async () => {
-  const sys = computer({}, { live: (file, args, { home, bin }) => { if (args.join(' ').includes('install.sh')) program(path.join(bin, 'claude'), CLAUDE); if (args[0] === 'auth') fs.writeFileSync(path.join(home, 'in'), ''); return 0; } });
+  let from = null;
+  const sys = computer({}, { live: (file, args, { home, bin, opts }) => { if (args.join(' ').includes('install.sh')) program(path.join(bin, 'claude'), CLAUDE); if (args[0] === 'auth') fs.writeFileSync(path.join(home, 'in'), ''); if (args[0] === '/exit') { from = opts.cwd; fs.writeFileSync(path.join(home, '.claude.json'), '{"hasCompletedOnboarding":true}'); } return 0; } });
   const ui = person([
     [/^Password/, 'short'], [/^Password/, 'long enough 1'], [/again/, 'different 123'], [/^Password/, 'long enough 1'], [/again/, 'long enough 1'],
     [/use Claude\?/, true], [/Run it now/, true], [/Sign in to Claude/, true], [/use ChatGPT\?/, false],
-    [/Which one/, /Not now/], [/Folder for new projects/, ''], [/Switch developments on/, false],
+    [/Which one/, /Not now/], [/Folder for new projects/, ''], [/Switch developments on/, false], [/Answer them now/, true],
   ]);
   assert.equal(await new Setup({ ui, sys, services: none, detect: async () => hw }).run(), 0);
   assert.equal(ui.left.length, 0);
@@ -68,7 +69,8 @@ test('somebody new: password, Claude installed and signed in, first tmux session
   assert.equal(fs.statSync(sys.config).mode & 0o777, 0o600);
   assert.ok(fs.statSync(path.join(sys.home, 'projects')).isDirectory());
   assert.match(fs.readFileSync(path.join(sys.home, '.config/coord-dash/sessions'), 'utf8'), /^main \| ~\/projects \|$/m);
-  assert.deepEqual(sys.lived, ["bash -c 'set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash'", 'claude auth login']);
+  assert.deepEqual(sys.lived, ["bash -c 'set -o pipefail; curl -fsSL https://claude.ai/install.sh | bash'", 'claude auth login', 'claude /exit']);
+  assert.equal(from, path.join(sys.home, 'projects'), 'the first questions of Claude Code, in the folder for projects');
   const text = ui.said.join('\n');
   assert.match(text, /ok Signed in to Claude/);
   assert.doesNotMatch(text, /long enough 1/, 'the password is never shown');
@@ -98,16 +100,16 @@ test('without a screen: codes instead of a browser; missing tools are offered wi
   const s = new Setup({ ui: person([[/use Claude\?/, false], [/Sign in to ChatGPT/, true]]), sys, services: none });
   await s.programs();
   assert.deepEqual(sys.lived, ['codex login --device-auth']);
-  assert.match(s.ui.said.join('\n'), /! Not signed in yet. Later, in a terminal: codex login --device-auth/);
+  assert.match(s.ui.said.join('\n'), /! Not signed in yet. Later: node setup.js {3}or: ~\/bin\/codex login --device-auth/);
 });
 
 // A release as on GitHub: the newest version only points to its build
-function github({ damage = false } = {}) {
+function github({ damage = false, cpu = null } = {}) {
   const dir = path.join(TMP, `gh${++n}`);
   const pack = (name, files) => { const d = path.join(dir, name); for (const [f, t] of Object.entries(files)) program(path.join(d, f), t); execFileSync('tar', ['-czf', `${d}.tar.gz`, '-C', d, '.'], { env: { ...process.env, COPYFILE_DISABLE: '1' } }); return fs.readFileSync(`${d}.tar.gz`); };
   const server = (devices, ok = true) => (ok ? `case "$1" in --version) echo "version: 1.2.0 (b9999)" >&2;; --list-devices) echo "${devices}";; --help) echo "--models-preset --sleep-idle-seconds --no-webui";; esac` : 'echo "libcudart.so.13: cannot open shared object file" >&2; exit 127');
   const files = {
-    'llama-b9999-bin-ubuntu-x64.tar.gz': pack('cpu', { 'llama-b9999/llama-server': server('CPU') }),
+    'llama-b9999-bin-ubuntu-x64.tar.gz': pack('cpu', { 'llama-b9999/llama-server': cpu || server('CPU') }),
     'llama-b9999-bin-ubuntu-cuda-13.5-x64.tar.gz': pack('cuda', { 'llama-b9999/llama-server': server('CUDA0: a card').replace('case', '[ -e "$(dirname "$0")/libcudart.so.13" ] || exit 127\ncase') }),
     'cudart-llama-b9999-bin-ubuntu-cuda-13.5-x64.tar.gz': pack('rt', { 'libcudart.so.13': 'x' }),
     'llama-b9999-bin-ubuntu-vulkan-x64.tar.gz': pack('vulkan', { 'llama-b9999/llama-server': server('', false) }),
@@ -155,6 +157,24 @@ test('llama.cpp: the right build, checked, in the home folder; the next one if i
   const bad = computer({}, { fetch: github({ damage: true }).fetch });
   await assert.rejects(async () => engine.installBuild(bad, await engine.release(bad), cpu), /damaged/);
   assert.deepEqual(fs.readdirSync(path.join(bad.data, 'llama.cpp')), []);
+});
+
+test('llama.cpp: a library the system lacks is offered, then it goes on without a second download', async () => {
+  const script = '[ -e "$HOME/gomp" ] || { echo "llama-server: error while loading shared libraries: libgomp.so.1: cannot open shared object file: No such file or directory" >&2; exit 127; }\ncase "$1" in --version) echo "version: 1.2.0" >&2;; esac';
+  const gh = github({ cpu: script });
+  const sys = computer({ 'apt-get': 'true', sudo: 'true' }, { fetch: gh.fetch });
+  const rel = await engine.release(sys);
+  const [cpu] = engine.choices([...rel.files.keys()], { platform: 'linux', arch: 'x64' });
+  assert.deepEqual(sys.library('libgomp.so.1'), ['sudo', 'apt-get', 'install', '-y', 'libgomp1']);
+  for (const other of ['libevil.so.1', 'tmux', 'constructor', '__proto__']) assert.equal(sys.library(other), null);
+  const lacking = [];
+  await assert.rejects(engine.installBuild(sys, rel, cpu, { library: async (l) => { lacking.push(l); return true; } }), /libgomp\.so\.1/);
+  assert.deepEqual(lacking, ['libgomp.so.1'], 'asked once, not forever');
+  assert.deepEqual(fs.readdirSync(path.join(sys.data, 'llama.cpp')), []);
+  const before = gh.asked.length;
+  const done = await engine.installBuild(sys, rel, cpu, { library: async () => { fs.writeFileSync(path.join(sys.home, 'gomp'), ''); return true; } });
+  assert.match(done.version, /1\.2\.0/);
+  assert.equal(gh.asked.length, before + 1);
 });
 
 test('llama.cpp in the setup: server files, a key, its own port, and the address saved', async () => {
@@ -221,8 +241,13 @@ test('--check: says what is missing and how to repair it, without a secret', asy
   let list = await check({ sys, services: none });
   assert.equal(of(list, /not set up yet/).ok, false);
   assert.match(of(list, /tmux is not running/).fix, /tmux new -d -s main/);
-  assert.deepEqual([of(list, /Codex/).ok, of(list, /Codex/).fix], [false, 'Run: codex login']);
+  assert.deepEqual([of(list, /Codex/).ok, of(list, /Codex/).fix], [false, 'Run: node setup.js, then “Claude and ChatGPT”']);
   assert.equal(of(list, /Claude Code is not installed/).ok, null);
+  const signed = computer({ claude: CLAUDE });
+  fs.writeFileSync(path.join(signed.home, 'in'), '');
+  assert.match(of(await check({ sys: signed, services: none }), /never started/).fix, /Claude and ChatGPT/);
+  fs.writeFileSync(path.join(signed.home, '.claude.json'), '{"hasCompletedOnboarding":true}');
+  assert.equal(of(await check({ sys: signed, services: none }), /never started/), undefined);
   fs.mkdirSync(path.dirname(sys.config), { recursive: true });
   fs.writeFileSync(sys.config, JSON.stringify({ host: '0.0.0.0', passwordHash: 'scrypt$SECRET$x', cookieSecret: 'SECRET'.repeat(8) }), { mode: 0o644 });
   fs.chmodSync(sys.config, 0o644);

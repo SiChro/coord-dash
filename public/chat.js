@@ -552,7 +552,7 @@ views.new = (wanted) => {
       out.unshift(sentence(isPrivate() ? fresh.use.knowledge.length ? 'Private: nothing leaves this machine. The model gets the passages of your documents that fit the question.' : 'Private: nothing leaves this machine. This model sees no files.' : fresh.model ? `${BY[by(fresh.model)]} opens in its own tmux session and keeps running when you close this page.` : ''));
       return out;
     }
-    if (!devPlaces().length) { out.unshift(sentence('No project is set up for developments yet. Create a new environment, or add a project in the config file.')); return out; }
+    if (!devPlaces().length) { out.unshift(sentence('No project is set up for developments yet. Choose “No project yet” above, then “New environment…”. Existing projects are added in the config file.')); return out; }
     const l = by(fresh.lead);
     const others = l === 'local' ? ['claude', 'codex'] : ['claude', 'codex'].filter((p) => p !== l);
     const chips = useChips({ ...fresh.use, assistant: '', knowledge: [] });
@@ -601,7 +601,7 @@ views.new = (wanted) => {
     draw([el('div', { className: 'ch-hello', data: { key: 'hello' } }, a ? el('div', { className: 'ch-is', data: { key: a.id } }, faceOf(a), el('h2', { textContent: a.name }), a.about ? el('p', { className: 'muted', textContent: a.about }) : null, el('p', { className: 'small' }, el('span', { className: 'muted', textContent: `${modelTitle(a.model)} · ` }), el('a', { href: `/workspace?tab=models&id=${a.id}`, textContent: 'Edit' }))) : el('h2', { data: { key: 'h' }, textContent: dev ? 'What should be built?' : 'What are you working on?' }),
       canDev() ? el('div', { className: 'ch-modes', role: 'group', ariaLabel: 'Kind' }, tab('chat', 'Chat'), tab('dev', 'Development')) : null)]);
     const list = dev ? devPlaces() : chatPlaces();
-    const folder = pickFrom('place', 'Environment', [['', list.map((p) => [p.id, dev ? p.project : p.name])], ...canCreate ? [['', [['+', '＋ New environment…']]]] : []], fresh.place);
+    const folder = pickFrom('place', 'Environment', [['', list.length ? list.map((p) => [p.id, dev ? p.project : p.name]) : [['', 'No project yet']]], ...canCreate ? [['', [['+', '＋ New environment…']]]] : []], fresh.place);
     const groups = dev ? modelGroups(leads(), true) : modelGroups(chatWith);
     const model = loading ? el('span', { className: 'muted small', data: { key: 'loading' }, textContent: 'Asking for the current models…' }) : !groups.length ? null : dev ? pickFrom('lead', 'Lead', groups, fresh.lead) : modelBtn(fresh.model, a);
     const off = sendingNow ? 'Starting…' : loading ? 'Loading…' : readOnly() ? 'Read-only mode is on' : dev && info?.stopped ? 'The emergency stop is on (Orchestrator page)' : !chatWith.length && !dev ? 'Choose an agent on the left' : !groups.length ? 'No model is available right now'
@@ -612,7 +612,7 @@ views.new = (wanted) => {
     for (const s of document.querySelectorAll('#ch-pick select, #ch-under select')) {
       const n = s.dataset.set;
       const key = n === 'effort' ? (dev ? fresh.lead : fresh.model) : n.startsWith('effort-') ? `${n.slice(7)}:${fresh.team[n.slice(7)]}` : null;
-      const v = key ? (by(key) === 'local' ? String(contextOf(key)) : effortNow(key)) : n.startsWith('team-') ? `${n.slice(5)}:${fresh.team[n.slice(5)]}` : fresh[n];
+      const v = key ? (by(key) === 'local' ? String(contextOf(key)) : effortNow(key)) : n.startsWith('team-') ? `${n.slice(5)}:${fresh.team[n.slice(5)]}` : n === 'place' && !list.length ? '' : fresh[n];
       if (v !== undefined && s.value !== v) s.value = v;
     }
   }

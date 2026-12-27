@@ -59,7 +59,7 @@ the command and asks. You can stop with Ctrl+C; what is done is saved, and runni
 | 2. Password | For the dashboard, at least 12 characters. Only its scrypt hash is saved. |
 | 3. Claude and ChatGPT | Installs Claude Code and Codex with their makers’ own installers, and starts their own sign-in. coord-dash never sees your password or key. |
 | 4. Models on this computer | Uses a llama.cpp or Ollama that runs already, or installs llama.cpp (the program that runs the models) for your graphics card, with a first model that fits. |
-| 5. Projects | The folder for new projects, and whether AIs may work on whole developments. |
+| 5. Projects | The folder for new projects, and whether AIs may work on whole developments. Then the questions of Claude Code’s very first start. |
 | 6. Start | Starts coord-dash and a first tmux session, now and with every start of the computer. |
 | 7. Other devices | Shows the address, and how your phone reaches it. |
 
@@ -187,7 +187,8 @@ the setup. Details: [Local models](local-models.md).
   the keychain, which opens when you log in at the computer: start coord-dash there, not over SSH.
 - **The model list is empty:** start `claude` once in a terminal; it says what is wrong. Then open “New chat” again.
 - **A new chat waits for something:** Claude Code asks whether you trust the folder. Answer in the chat or in its
-  terminal.
+  terminal. If it is the very first chat on this computer, Claude Code first wants to know about colours and shows
+  safety notes: open its terminal and press Enter, or run the setup, “Claude and ChatGPT”.
 
 ### ChatGPT (Codex)
 
@@ -210,9 +211,11 @@ the setup. Details: [Local models](local-models.md).
 - **The graphics card is not used:** the setup says which kind it installed. NVIDIA needs the maker’s driver
   (`nvidia-smi` must work); other cards need the Vulkan libraries of your system (`mesa-vulkan-drivers` on
   Debian, Ubuntu and Fedora). Then run the setup again, “Models on this computer”.
-- **“cannot open shared object file”, or GLIBC is too old:** the ready-made program doesn’t fit your system. The setup
-  tries the next kind by itself. If none runs, [build llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md),
-  start it, and run the setup again.
+- **“cannot open shared object file”:** a library of the system is missing. The setup offers to install the usual one
+  (`libgomp`). By hand, on Ubuntu and Debian: `sudo apt-get install -y libgomp1`; then run the setup again.
+- **GLIBC is too old:** the ready-made program doesn’t fit your system. The setup tries the next kind
+  by itself. If none runs, [build llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md), start
+  it, and run the setup again.
 - **It is very slow, or the computer hardly reacts:** the model is bigger than the memory of the graphics card. Choose a
   smaller one, or ask the setup assistant in the dashboard to fit it to your computer. A smaller context
   (Settings, AI) helps as well.

@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Simon Chromec
 // Claude Code and Codex for the setup: are they here, are they signed in, and the official commands to
 // install them and to sign in. The sign-in happens in the programs themselves: coord-dash never sees it.
+import fs from 'node:fs';
+import path from 'node:path';
+
 export const PROGRAMS = {
   claude: {
     title: 'Claude Code', maker: 'Claude', needs: 'a paid Claude plan (or an Anthropic Console account)',
@@ -9,9 +12,16 @@ export const PROGRAMS = {
   },
   codex: {
     title: 'Codex', maker: 'ChatGPT', needs: 'a ChatGPT plan (or an OpenAI account)',
-    install: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', login: (remote) => (remote ? ['login', '--device-auth'] : ['login']), help: 'https://developers.openai.com/codex/cli',
+    install: 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh', login: (remote) => (remote ? ['login', '--device-auth'] : ['login']), help: 'https://developers.openai.com/codex/cli',
   },
 };
+
+// Has Claude Code been through its first start here (colours, safety notes)? A chat opened before that
+// waits for these questions. Only looks at its settings; if they can't be read, it counts as done.
+export function startedBefore(sys) {
+  const file = path.join(sys.env.CLAUDE_CONFIG_DIR || sys.home, '.claude.json');
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')).hasCompletedOnboarding === true; } catch (e) { return e.code !== 'ENOENT'; }
+}
 
 // → { id, title, file, version, signedIn (null: it didn't say) }
 export async function look(sys, id) {

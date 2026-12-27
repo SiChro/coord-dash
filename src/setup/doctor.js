@@ -8,7 +8,7 @@ import { hardDenyProblems, isAllowedHost, normalizeConfig } from '../config.js';
 import { Llm } from '../llm.js';
 import * as engine from './engine.js';
 import { MIN_NODE, readConfig } from './flow.js';
-import { look, PROGRAMS } from './programs.js';
+import { look, PROGRAMS, startedBefore } from './programs.js';
 import { atLeast, shown } from './system.js';
 
 // → [{ ok: true | false | null (worth knowing), what, fix }]
@@ -65,7 +65,8 @@ export async function check({ sys, services }) {
   const ai = await Promise.all(['claude', 'codex'].map((id) => look(sys, id)));
   for (const p of ai) {
     if (!p.file) add(null, `${p.title} is not installed`, `Only needed for ${PROGRAMS[p.id].maker}. ${setup}`);
-    else add(p.signedIn === false ? false : p.signedIn, `${p.title} ${p.version || ''}${p.signedIn ? ', signed in' : p.signedIn === false ? ', not signed in' : ''}`, p.signedIn === false ? `Run: ${shown([p.id, ...PROGRAMS[p.id].login(sys.remote)])}` : `Start “${p.id}” once to see whether it is signed in.`);
+    else add(p.signedIn === false ? false : p.signedIn, `${p.title} ${p.version || ''}${p.signedIn ? ', signed in' : p.signedIn === false ? ', not signed in' : ''}`, p.signedIn === false ? `${setup}, then “Claude and ChatGPT”` : `Start “${p.id}” once to see whether it is signed in.`);
+    if (p.id === 'claude' && p.signedIn && !startedBefore(sys)) add(null, 'Claude Code was never started here: your first chat waits for its questions', `${setup}, then “Claude and ChatGPT”`);
   }
 
   if (cfg?.ask.llamaCpp) {

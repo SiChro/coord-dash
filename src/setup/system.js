@@ -10,7 +10,14 @@ import path from 'node:path';
 import { findProgram } from '../sessions.js';
 
 // tool → its package, where the name differs
-const PACKAGES = { bwrap: { default: 'bubblewrap' }, vulkan: { apt: 'libvulkan1 mesa-vulkan-drivers', dnf: 'vulkan-loader mesa-vulkan-drivers', pacman: 'vulkan-icd-loader vulkan-radeon', zypper: 'libvulkan1 libvulkan_radeon', apk: 'vulkan-loader mesa-vulkan-ati' } };
+const PACKAGES = {
+  bwrap: { default: 'bubblewrap' },
+  // what llama.cpp's ready-made programs need, and a small system may not have
+  'libgomp.so.1': { apt: 'libgomp1', dnf: 'libgomp', pacman: 'gcc-libs', zypper: 'libgomp1' },
+  'libssl.so.3': { apt: 'libssl3', dnf: 'openssl-libs', pacman: 'openssl', zypper: 'libopenssl3' },
+  'libcrypto.so.3': { apt: 'libssl3', dnf: 'openssl-libs', pacman: 'openssl', zypper: 'libopenssl3' },
+  vulkan: { apt: 'libvulkan1 mesa-vulkan-drivers', dnf: 'vulkan-loader mesa-vulkan-drivers', pacman: 'vulkan-icd-loader vulkan-radeon', zypper: 'libvulkan1 libvulkan_radeon', apk: 'vulkan-loader mesa-vulkan-ati' },
+};
 const MANAGERS = [['apt', 'apt-get', 'apt-get install -y'], ['dnf', 'dnf', 'dnf install -y'], ['pacman', 'pacman', 'pacman -S --noconfirm --needed'], ['zypper', 'zypper', 'zypper install -y'], ['apk', 'apk', 'apk add']];
 
 export class Sys {
@@ -31,16 +38,19 @@ export class Sys {
   }
 
   // In this terminal, so that it can ask and be answered → its exit code
-  live(file, args = []) {
+  live(file, args = [], { cwd } = {}) {
     return new Promise((ok) => {
       const quiet = () => {}; // Ctrl+C is for the program, not for the setup
       process.on('SIGINT', quiet);
       const done = (code) => { process.off('SIGINT', quiet); ok(code); };
-      const child = spawn(file, args, { stdio: 'inherit', env: this.env });
+      const child = spawn(file, args, { stdio: 'inherit', env: this.env, cwd });
       child.on('error', () => done(null));
       child.on('exit', (code) => done(code));
     });
   }
+
+  // The command that installs this library here ("libgomp.so.1"), or null if it is not one we know
+  library(lib) { return this.platform === 'linux' && /\.so\./.test(lib) && Object.hasOwn(PACKAGES, lib) ? this.install(lib) : null; }
 
   // The command that installs a package here, as [words], or null
   install(tool) {

@@ -1,6 +1,6 @@
 {
   "name": "coord-dash",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Work with Claude Code, Codex and local models from any browser: chats, whole developments, live tmux sessions, history. No dependencies.",
   "type": "module",

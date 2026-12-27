@@ -10,7 +10,7 @@ import { hardware } from '../hardware.js';
 import { Llm } from '../llm.js';
 import { LocalModels } from '../localmodels.js';
 import * as engine from './engine.js';
-import { look, PROGRAMS } from './programs.js';
+import { look, PROGRAMS, startedBefore } from './programs.js';
 import { atLeast, shown } from './system.js';
 
 const gb = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
@@ -124,7 +124,7 @@ export class Setup {
         const w = sys.install(tool);
         if (!w || !await this.offer(`The installer needs ${tool}.`, w)) { ui.info(`Install ${p.title} yourself: ${p.help}`); return now; }
       }
-      if (!await this.offer(`${p.title} is not here yet. Its maker’s own installer puts it into your home folder.`, ['bash', '-c', `set -o pipefail; ${p.install}`])) { ui.info(`You can do it yourself: ${p.help}\nThen run “node setup.js” again.`); return now; }
+      if (!await this.offer(`${p.title} is not here yet. Its maker’s own installer puts it into your home folder. It downloads a few\nhundred MB, and may show nothing for some minutes while it does.`, ['bash', '-c', `set -o pipefail; ${p.install}`])) { ui.info(`You can do it yourself: ${p.help}\nThen run “node setup.js” again.`); return now; }
       now = await look(sys, id);
       if (!now.file) { ui.bad(`${p.title} was not found after the installation. Open a new terminal and run “node setup.js” again.`); return now; }
     }
@@ -138,10 +138,23 @@ export class Setup {
         now = await look(sys, id);
       }
       if (now.signedIn) ui.good(`Signed in to ${p.maker}`);
-      else ui.note(`Not signed in yet. Later, in a terminal: ${shown([id, ...p.login(sys.remote)])}`);
+      else ui.note(`Not signed in yet. Later: node setup.js   or: ${/\s/.test(this.home(now.file)) ? shown([now.file]) : this.home(now.file)} ${p.login(sys.remote).join(' ')}`);
     } else if (now.signedIn) ui.good(`Signed in to ${p.maker}`);
     else ui.info(`Whether it is signed in can’t be seen here. Start “${id}” once to check.`);
     return now;
+  }
+
+  // The questions of Claude Code's very first start, answered here once instead of in the first chat.
+  // “/exit” makes it end by itself afterwards; nothing is sent to a model.
+  async firstStart() {
+    const { ui, sys } = this;
+    const c = this.ai?.claude;
+    const base = path.resolve((this.raw.environments?.base || '~/projects').replace(/^~(?=\/|$)/, sys.home));
+    if (!c?.file || c.signedIn === false || startedBefore(sys) || !fs.existsSync(base)) return;
+    ui.info('\nClaude Code asks a few questions the first time it starts: colours, safety notes, and whether you trust your\nfolder for projects (arrow keys, Enter). Your first chat would wait for them. It comes back here by itself.');
+    if (await ui.yes('Answer them now?')) { await sys.live(c.file, ['/exit'], { cwd: base }); ui.say(''); }
+    if (startedBefore(sys)) ui.good('Claude Code is ready for chats');
+    else ui.note(`Not done yet. Before your first chat, start it once in a terminal: ${this.home(c.file)}`);
   }
 
   // --- 4: models on this computer -----------------------------------------------------------
@@ -224,7 +237,15 @@ export class Setup {
         ui.info(`llama.cpp ${rel.tag} for: ${b.kind}. Download: ${gb(bytes)} from github.com/ggml-org/llama.cpp, into ${this.home(path.join(sys.data, 'llama.cpp'))}`);
         if (!await ui.yes('Download and install it?')) return;
         try {
-          const done = await engine.installBuild(sys, rel, b, { progress: (n, all) => ui.progress(`${Math.floor((n / all) * 100)} % of ${gb(all)}`) });
+          const done = await engine.installBuild(sys, rel, b, {
+            progress: (n, all) => ui.progress(`${Math.floor((n / all) * 100)} % of ${gb(all)}`),
+            library: async (lib) => {
+              const words = sys.library(lib);
+              if (!words) return false;
+              ui.progressEnd();
+              return this.offer(`It is downloaded. To run, it also needs ${lib}, a small part of the system that is missing here.`, words);
+            },
+          });
           ui.progressEnd();
           ui.good(`llama.cpp ${done.version || rel.tag} runs here (${b.kind})`);
           server = done.server;
@@ -454,6 +475,7 @@ export class Setup {
       await this.programs();
       await this.models();
       await this.projects();
+      await this.firstStart();
       await this.reach(await this.start());
       return 0;
     }
@@ -465,8 +487,9 @@ export class Setup {
         ['password', 'Password'], ['advanced', 'Address, port, time zone, who may open it'], ['start', 'Start with this computer, restart'], ['all', 'Everything, from the beginning'],
       ]);
       if (a === 'done') break;
-      if (a === 'all') { if (!await this.computer()) return 1; await this.programs(); await this.models(); await this.projects(); await this.reach(await this.start()); break; }
+      if (a === 'all') { if (!await this.computer()) return 1; await this.programs(); await this.models(); await this.projects(); await this.firstStart(); await this.reach(await this.start()); break; }
       await this[a]();
+      if (a === 'programs') await this.firstStart();
       if (a === 'start') await this.reach(await this.services.running('coord-dash'));
     }
     if (this.changed) { if (await this.services.running('coord-dash') !== null) await this.start(); else ui.info('The new settings count from the next start of coord-dash.'); }

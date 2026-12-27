@@ -92,7 +92,7 @@ async function check(fresh = false) {
   const project = $('or-project').value;
   pre = null;
   canStart();
-  if (!project) { $('or-pre').textContent = 'No project is approved yet. Projects are added in the config file (see the README, “Orchestrator”).'; return; }
+  if (!project) { $('or-pre').textContent = 'No project is approved yet. Make a new one on the Chat page: “Development”, then “New environment…”. Existing projects are added in the config file (see the README, “Orchestrator”).'; return; }
   $('or-pre').textContent = 'Checking the project, both programs and the isolation…';
   try {
     const p = await call(`/preflight?project=${encodeURIComponent(project)}${fresh ? '&fresh=1' : ''}`);
